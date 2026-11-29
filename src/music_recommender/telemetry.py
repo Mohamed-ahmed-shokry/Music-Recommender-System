@@ -926,6 +926,48 @@ def collect_service_metric_families(
             )
             families.append(conf_fam)
 
+    # 13. Real-Time Mood Trajectory & Playlist Sequencing Metrics
+    traj_eng = (
+        getattr(service, "trajectory_engine", None) if service is not None else None
+    )
+    if traj_eng is not None and hasattr(traj_eng, "get_status"):
+        with contextlib.suppress(Exception):
+            tj_status = traj_eng.get_status()
+            tj_labels = dict(custom_labels) if custom_labels else {}
+
+            seq_fam = MetricFamily(
+                name="music_recommender_trajectory_playlists_sequenced_total",
+                help_text="Total adaptive mood-trajectory playlists sequenced.",
+                metric_type=MetricType.COUNTER,
+            )
+            seq_fam.add_sample(
+                value=int(tj_status.get("playlists_sequenced_total", 0)),
+                labels=tj_labels,
+            )
+            families.append(seq_fam)
+
+            sess_fam = MetricFamily(
+                name="music_recommender_trajectory_active_sessions",
+                help_text="Active listening sessions with sequenced trajectories.",
+                metric_type=MetricType.GAUGE,
+            )
+            sess_fam.add_sample(
+                value=int(tj_status.get("active_sessions", 0)),
+                labels=tj_labels,
+            )
+            families.append(sess_fam)
+
+            smooth_fam = MetricFamily(
+                name="music_recommender_trajectory_mean_smoothness",
+                help_text="Mean transition smoothness score across sequenced sessions.",
+                metric_type=MetricType.GAUGE,
+            )
+            smooth_fam.add_sample(
+                value=float(tj_status.get("mean_smoothness", 0.0)),
+                labels=tj_labels,
+            )
+            families.append(smooth_fam)
+
     return families
 
 
