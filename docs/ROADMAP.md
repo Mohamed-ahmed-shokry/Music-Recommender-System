@@ -1,3 +1,34 @@
+# Milestone 0.51.0 Roadmap — Phase 195 & 196
+
+## Phase 195 & 196: Real-Time Listening Session Mood Trajectory & Adaptive Playlist Sequencing (0.51.0)
+
+### 1. Objective
+Equip the recommendation platform with real-time listening session mood trajectory modeling and adaptive playlist sequencing:
+1. A **Mood Trajectory & Sequencing Engine** (`MoodTrajectoryEngine`, `TrajectoryArc`, `MoodPoint`, `SequencedPlaylist`) modeling smooth energy/valence arcs (`warm_up`, `cool_down`, `peak_arc`, `steady_vibe`, `mood_lift`), scoring transition smoothness and arc adherence, and inferring mood coordinates from catalog metadata tags.
+2. **Auditability & Persistence** tracking active sequenced sessions, mean smoothness/adherence metrics, and JSON state snapshot persistence.
+3. Integration with `RecommenderService`, Prometheus telemetry (`telemetry.py`), FastAPI `/trajectory/*` routes, operator CLI (`trajectory-status`, `trajectory-sequence`), and Streamlit dashboard (`Mood Trajectory`), releasing Milestone 0.51.0 with 100% green CI.
+
+### 2. Scope
+1. **Mood Trajectory Engine (`src/music_recommender/mood_trajectory.py`)**: `TrajectoryArc`, `MoodPoint`, `SequencedPlaylist`, `infer_mood_point`, `MoodTrajectoryEngine`.
+2. **Service & Telemetry (`src/music_recommender/service.py`, `telemetry.py`)**: Wire `self.trajectory_engine` and export `music_recommender_trajectory_playlists_sequenced_total`, `music_recommender_trajectory_active_sessions`, `music_recommender_trajectory_mean_smoothness`.
+3. **FastAPI Endpoints (`api/main.py`)**: `GET /trajectory/status`, `POST /trajectory/sequence`, `GET /trajectory/sessions/{session_id}`.
+4. **CLI & Dashboard (`cli.py`, `dashboard.py`)**: `trajectory-status`, `trajectory-sequence`, and `"Mood Trajectory"` Streamlit tab.
+5. **Tests, Docs & Release 0.51.0**: Tests across `tests/test_mood_trajectory.py`, `tests/test_service.py`, `tests/test_api.py`, `tests/test_cli.py`, `tests/test_dashboard.py`, plus `README.md`, `CHANGELOG.md`, `PLAN.md`, `docs/PROGRESS.md`, and `pyproject.toml` (`0.51.0`).
+
+### 3. Acceptance Criteria
+- [ ] AC-1: `MoodTrajectoryEngine` generates target energy/valence curves for all 5 `TrajectoryArc` modes and sequences candidates with smoothness & arc-adherence scoring.
+- [ ] AC-2: `MoodTrajectoryEngine` infers mood coordinates from metadata tags, tracks session history, and supports JSON state persistence.
+- [ ] AC-3: `RecommenderService` exposes mood trajectory methods and Prometheus exports trajectory metrics.
+- [ ] AC-4: FastAPI `/trajectory/*` endpoints validate payloads, sequence playlists, and inspect session trajectories.
+- [ ] AC-5: CLI commands `trajectory-status` and `trajectory-sequence` execute cleanly in text and `--json` modes.
+- [ ] AC-6: Streamlit dashboard renders the `"Mood Trajectory"` tab cleanly without errors.
+- [ ] AC-7: All local CI-parity checks and remote CI workflow runs pass 100%.
+
+### 4. Exclusions
+- Raw audio waveform DSP feature extraction is deferred; mood coordinates are accepted directly or inferred deterministically from catalog mood tags.
+
+---
+
 # Milestone 0.50.0 Roadmap — Phase 193 & 194
 
 ## Phase 193 & 194: Cross-Platform Cold-Start Metadata Transfer Learning and Semantic Artist Onboarding (0.50.0)
