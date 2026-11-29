@@ -26,6 +26,7 @@ class FakeDashboardService:
             DriftMonitorConfig,
             FeatureDriftMonitor,
         )
+        from music_recommender.mood_trajectory import MoodTrajectoryEngine
         from music_recommender.postmortem import PostmortemEngine
         from music_recommender.privacy import FederatedPrivacyManager
         from music_recommender.ratelimit import RateLimiterEngine
@@ -47,6 +48,7 @@ class FakeDashboardService:
         self.privacy_manager = FederatedPrivacyManager()
         self.postmortem_engine = PostmortemEngine()
         self.transfer_engine = ColdStartTransferEngine()
+        self.trajectory_engine = MoodTrajectoryEngine()
         self.context_features: tuple[str, ...] = (
             "log_plays",
             "log_unique_artists",
@@ -499,6 +501,9 @@ class FakeDashboardService:
     def get_cold_start_transfer_status(self) -> dict[str, Any]:
         return self.transfer_engine.get_status()
 
+    def get_mood_trajectory_status(self) -> dict[str, Any]:
+        return self.trajectory_engine.get_status()
+
     def browse_artists(
         self,
         *,
@@ -883,6 +888,7 @@ def test_dashboard_renders_all_product_workflows() -> None:
         "Privacy & DP Budgets",
         "Postmortems & SLA",
         "Cold-Start Onboarding",
+        "Mood Trajectory",
     ]
     assert [metric.label for metric in app.metric] == [
         "Listeners",
@@ -924,6 +930,10 @@ def test_dashboard_renders_all_product_workflows() -> None:
         "Onboarded Artists",
         "Active Onboarded",
         "Mean Confidence",
+        "Active Sessions",
+        "Playlists Sequenced",
+        "Mean Smoothness",
+        "Mean Arc Adherence",
     ]
 
 
@@ -1584,6 +1594,7 @@ def test_dashboard_entrypoint_renders_with_valid_artifact(
         "Privacy & DP Budgets",
         "Postmortems & SLA",
         "Cold-Start Onboarding",
+        "Mood Trajectory",
     ]
 
 
@@ -2332,3 +2343,30 @@ def test_dashboard_onboarding_tab_rendering() -> None:
         for s in app.subheader
     )
     assert any("Cold-Start Onboarding" in str(tab.label) for tab in app.tabs)
+
+
+def test_dashboard_trajectory_tab_rendering() -> None:
+    from music_recommender.mood_trajectory import MoodPoint, TrajectoryArc
+
+    service = FakeDashboardService()
+    service.trajectory_engine.sequence_playlist(
+        "sess-dash-01",
+        [
+            MoodPoint("t1", "Low", energy=0.3, valence=0.5),
+            MoodPoint("t2", "High", energy=0.85, valence=0.8),
+        ],
+        arc=TrajectoryArc.WARM_UP,
+    )
+
+    app = AppTest.from_function(
+        dashboard_script,
+        args=(service,),
+        default_timeout=10,
+    ).run()
+
+    assert not app.exception
+    assert any(
+        "Listening Session Mood Trajectory & Sequencing" in s.value
+        for s in app.subheader
+    )
+    assert any("Mood Trajectory" in str(tab.label) for tab in app.tabs)
