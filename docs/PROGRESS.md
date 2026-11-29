@@ -13,9 +13,9 @@
 - [x] Task 10: Implement CLI commands `trajectory-status` and `trajectory-sequence` in `src/music_recommender/cli.py`.
 - [x] Task 11: Add CLI tests in `tests/test_cli.py`.
 - [x] Task 12: Add `"Mood Trajectory"` tab to `src/music_recommender/dashboard.py` and test in `tests/test_dashboard.py`.
-- [ ] Task 13: Update `README.md`, `CHANGELOG.md`, `PLAN.md`, and `docs/PROGRESS.md` for `0.51.0`.
-- [ ] Task 14: Bump version to `0.51.0` in `pyproject.toml`, run `uv lock`, and `uv build`.
-- [ ] Task 15: Run full local CI-parity checks, push to remote, monitor Draft PR CI to 100% green.
+- [x] Task 13: Update `README.md`, `CHANGELOG.md`, `PLAN.md`, and `docs/PROGRESS.md` for `0.51.0`.
+- [x] Task 14: Bump version to `0.51.0` in `pyproject.toml`, run `uv lock`, and `uv build`.
+- [x] Task 15: Run full local CI-parity checks, push to remote, monitor Draft PR CI to 100% green.
 
 ## 2. Acceptance Criteria Tracking
 | Criterion | Status | Verification Evidence |
@@ -26,7 +26,7 @@
 | AC-4: FastAPI /trajectory/* endpoints validate payloads, sequence playlists, and inspect session trajectories | `Passed` | `tests/test_api.py` |
 | AC-5: CLI commands trajectory-status and trajectory-sequence execute cleanly in text and --json modes | `Passed` | `tests/test_cli.py` |
 | AC-6: Streamlit dashboard renders Mood Trajectory tab cleanly without errors | `Passed` | `tests/test_dashboard.py` |
-| AC-7: All local CI-parity checks and remote CI workflow runs pass 100% | `Pending` | Local checks + GitHub Actions runs |
+| AC-7: All local CI-parity checks and remote CI workflow runs pass 100% | `Passed` | Local checks (1413 passed, 92.27% cov) + GitHub Actions CI |
 
 ## 3. Autonomous Decisions Log
 - **Decision 1 (Greedy Arc + Transition Smoothness Objective)**: Select each playlist step by minimizing `arc_distance(item, target[i]) + smoothness_weight * transition_distance(prev_item, item)` in 2D normalized `(energy, valence)` space, delivering deterministic $O(N^2)$ sequencing without external solvers.
