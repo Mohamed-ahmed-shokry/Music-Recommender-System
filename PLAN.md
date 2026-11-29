@@ -3,7 +3,7 @@
 This plan tracks completed phases, the current phase, and next steps.
 It is updated incrementally as phases land.
 
-## Current milestone (0.51.0) — in progress (branch `phase/195-session-mood-trajectory`)
+## Current milestone (0.51.0) — ready for review (branch `phase/195-session-mood-trajectory`, PR #51)
 
 Real-Time Listening Session Mood Trajectory & Adaptive Playlist Sequencing.
 The 0.50.0 release delivered cross-platform cold-start metadata transfer learning and semantic artist onboarding.
@@ -11,8 +11,8 @@ This milestone equips the platform with real-time listening session mood traject
 a Mood Trajectory Engine (`MoodTrajectoryEngine`, `TrajectoryArc`, `MoodPoint`, `SequencedPlaylist`) generating smooth energy/valence arcs (`warm_up`, `cool_down`, `peak_arc`, `steady_vibe`, `mood_lift`) with transition smoothness and arc-adherence scoring and JSON persistence;
 integration with `RecommenderService`, Prometheus telemetry, FastAPI `/trajectory/*` routes, operator CLI (`trajectory-status`, `trajectory-sequence`), and Streamlit dashboard (`Mood Trajectory`).
 
-- Phase 195 — Session mood trajectory modeling & smoothness scoring (`mood_trajectory.py`, in progress).
-- Phase 196 — Adaptive playlist sequencing, API/CLI/dashboard integration, and CI release (pending).
+- Phase 195 — Session mood trajectory modeling & smoothness scoring (`mood_trajectory.py`, completed).
+- Phase 196 — Adaptive playlist sequencing, API/CLI/dashboard integration, and CI release (completed).
 
 ## Next milestone (0.52.0) — planned
 
