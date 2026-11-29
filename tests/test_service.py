@@ -2932,3 +2932,30 @@ def test_service_cold_start_transfer_and_telemetry_integration(tmp_path: Path) -
     assert f"music_recommender_cold_start_anchors_registered {synced}" in prom_text
     assert "music_recommender_cold_start_artists_onboarded_total 1" in prom_text
     assert "music_recommender_cold_start_mean_confidence" in prom_text
+
+
+def test_service_mood_trajectory_and_telemetry_integration(tmp_path: Path) -> None:
+    from music_recommender.mood_trajectory import MoodTrajectoryEngine, TrajectoryArc
+    from music_recommender.telemetry import export_prometheus_metrics
+
+    service = create_service(tmp_path)
+    service.trajectory_engine = MoodTrajectoryEngine()
+
+    playlist = service.sequence_session_playlist(
+        "sess-svc-01",
+        arc=TrajectoryArc.PEAK_ARC,
+        max_items=5,
+    )
+    assert playlist["session_id"] == "sess-svc-01"
+    assert playlist["arc"] == "peak_arc"
+    assert playlist["item_count"] > 0
+    assert service.get_session_mood_playlist("sess-svc-01") is not None
+
+    status = service.get_mood_trajectory_status()
+    assert status["active_sessions"] == 1
+    assert status["playlists_sequenced_total"] == 1
+
+    prom_text = export_prometheus_metrics(service)
+    assert "music_recommender_trajectory_playlists_sequenced_total 1" in prom_text
+    assert "music_recommender_trajectory_active_sessions 1" in prom_text
+    assert "music_recommender_trajectory_mean_smoothness" in prom_text
