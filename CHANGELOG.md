@@ -5,6 +5,19 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.51.0] - 2026-11-29
+
+### Added
+
+- **Real-Time Listening Session Mood Trajectory Modeling (Phase 195):**
+  - Implemented `MoodTrajectoryEngine` in `src/music_recommender/mood_trajectory.py` with `TrajectoryArc` (`warm_up`, `cool_down`, `peak_arc`, `steady_vibe`, `mood_lift`), `MoodPoint`, `SequencedPlaylist`, and catalog mood-tag coordinate inference (`infer_mood_point()`).
+  - Added greedy arc-adherence + transition-smoothness playlist sequencing, session ledger tracking, and JSON state snapshot persistence.
+
+- **Adaptive Playlist Sequencing API, Telemetry & Operator Controls (Phase 196):**
+  - Integrated `MoodTrajectoryEngine` into `RecommenderService` and Prometheus exposition (`music_recommender_trajectory_playlists_sequenced_total`, `music_recommender_trajectory_active_sessions`, `music_recommender_trajectory_mean_smoothness`).
+  - Added FastAPI routes `GET /trajectory/status`, `POST /trajectory/sequence`, and `GET /trajectory/sessions/{session_id}`.
+  - Added operator CLI commands `music-recommender trajectory-status` and `music-recommender trajectory-sequence`, plus the `"Mood Trajectory"` Streamlit dashboard tab.
+
 ## [0.50.0] - 2026-11-28
 
 ### Added
