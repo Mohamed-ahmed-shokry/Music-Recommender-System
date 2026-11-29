@@ -3006,3 +3006,109 @@ def get_onboarded_artist_endpoint(artist_id: str) -> dict[str, Any]:
             status_code=404, detail=f"Onboarded artist '{artist_id}' not found."
         )
     return record
+
+
+class MoodPointPayload(BaseModel):
+    """Candidate track/artist mood coordinate for trajectory sequencing."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    item_id: str = Field(..., min_length=1)
+    title: str = Field(..., min_length=1)
+    energy: float = Field(..., ge=0.0, le=1.0)
+    valence: float = Field(..., ge=0.0, le=1.0)
+    tempo_bpm: float = Field(default=110.0, gt=0.0)
+    mood_tags: list[str] = Field(default_factory=list)
+
+
+class SequenceTrajectoryRequest(BaseModel):
+    """Payload for adaptively sequencing a session playlist along a mood arc."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str = Field(..., min_length=1)
+    arc: str = Field(default="warm_up", min_length=1)
+    candidates: list[MoodPointPayload] | None = None
+    max_items: int | None = Field(default=10, ge=1, le=50)
+    smoothness_weight: float = Field(default=0.4, ge=0.0)
+
+
+@app.get("/trajectory/status")
+def get_trajectory_status_endpoint() -> dict[str, Any]:
+    """Return real-time mood trajectory engine telemetry."""
+    if service is not None:
+        return service.get_mood_trajectory_status()
+    from music_recommender.mood_trajectory import get_global_trajectory_engine
+
+    return get_global_trajectory_engine().get_status()
+
+
+@app.post("/trajectory/sequence")
+def sequence_trajectory_endpoint(
+    payload: SequenceTrajectoryRequest,
+) -> dict[str, Any]:
+    """Adaptively sequence a session playlist along a target mood trajectory."""
+    try:
+        if service is not None:
+            raw_cands = (
+                [c.model_dump() for c in payload.candidates]
+                if payload.candidates is not None
+                else None
+            )
+            return service.sequence_session_playlist(
+                session_id=payload.session_id,
+                arc=payload.arc,
+                candidates=raw_cands,
+                max_items=payload.max_items,
+                smoothness_weight=payload.smoothness_weight,
+            )
+        from music_recommender.mood_trajectory import (
+            MoodPoint,
+            get_global_trajectory_engine,
+        )
+
+        if not payload.candidates:
+            raise ValueError(
+                "candidates must be provided when RecommenderService is unavailable"
+            )
+        points = [
+            MoodPoint(
+                item_id=c.item_id,
+                title=c.title,
+                energy=c.energy,
+                valence=c.valence,
+                tempo_bpm=c.tempo_bpm,
+                mood_tags=tuple(c.mood_tags),
+            )
+            for c in payload.candidates
+        ]
+        return (
+            get_global_trajectory_engine()
+            .sequence_playlist(
+                session_id=payload.session_id,
+                candidates=points,
+                arc=payload.arc,
+                max_items=payload.max_items,
+                smoothness_weight=payload.smoothness_weight,
+            )
+            .to_dict()
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get("/trajectory/sessions/{session_id}")
+def get_trajectory_session_endpoint(session_id: str) -> dict[str, Any]:
+    """Retrieve a previously sequenced listening session playlist."""
+    if service is not None:
+        playlist = service.get_session_mood_playlist(session_id)
+    else:
+        from music_recommender.mood_trajectory import get_global_trajectory_engine
+
+        rec = get_global_trajectory_engine().get_session_playlist(session_id)
+        playlist = rec.to_dict() if rec is not None else None
+    if playlist is None:
+        raise HTTPException(
+            status_code=404, detail=f"Session '{session_id}' not found."
+        )
+    return playlist
