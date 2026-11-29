@@ -3991,3 +3991,84 @@ def test_onboarding_api_endpoints() -> None:
         assert res_status.json()["anchors_registered"] == 1
     finally:
         api_main.service = original_service
+
+
+def test_trajectory_api_endpoints() -> None:
+    from music_recommender.mood_trajectory import (
+        MoodTrajectoryEngine,
+        set_global_trajectory_engine,
+    )
+
+    original_service = api_main.service
+    engine = MoodTrajectoryEngine()
+    set_global_trajectory_engine(engine)
+    api_main.service = None
+    try:
+        client = TestClient(api_main.app)
+
+        # 1. Sequence playlist along warm_up arc
+        res_seq = client.post(
+            "/trajectory/sequence",
+            json={
+                "session_id": "sess-api-01",
+                "arc": "warm_up",
+                "candidates": [
+                    {
+                        "item_id": "t_high",
+                        "title": "Peak",
+                        "energy": 0.9,
+                        "valence": 0.85,
+                    },
+                    {
+                        "item_id": "t_low",
+                        "title": "Intro",
+                        "energy": 0.25,
+                        "valence": 0.45,
+                    },
+                    {
+                        "item_id": "t_mid",
+                        "title": "Bridge",
+                        "energy": 0.55,
+                        "valence": 0.65,
+                    },
+                ],
+            },
+        )
+        assert res_seq.status_code == 200
+        body = res_seq.json()
+        assert [i["item_id"] for i in body["items"]] == ["t_low", "t_mid", "t_high"]
+
+        # 2. Invalid arc (422), extra field (422), and unknown session (404)
+        assert (
+            client.post(
+                "/trajectory/sequence",
+                json={
+                    "session_id": "sess-bad",
+                    "arc": "unknown_arc",
+                    "candidates": [
+                        {"item_id": "a", "title": "A", "energy": 0.5, "valence": 0.5}
+                    ],
+                },
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                "/trajectory/sequence",
+                json={"session_id": "sess-x", "unexpected": True},
+            ).status_code
+            == 422
+        )
+        assert client.get("/trajectory/sessions/missing-sess").status_code == 404
+
+        # 3. Get session & status
+        res_get = client.get("/trajectory/sessions/sess-api-01")
+        assert res_get.status_code == 200
+        assert res_get.json()["item_count"] == 3
+
+        res_status = client.get("/trajectory/status")
+        assert res_status.status_code == 200
+        assert res_status.json()["active_sessions"] == 1
+        assert res_status.json()["playlists_sequenced_total"] == 1
+    finally:
+        api_main.service = original_service
