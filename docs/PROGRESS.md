@@ -6,8 +6,8 @@
 - [x] Task 3: Add unit tests for mood trajectory models and tag inference in `tests/test_mood_trajectory.py`.
 - [x] Task 4: Implement `MoodTrajectoryEngine` and global accessors in `src/music_recommender/mood_trajectory.py`.
 - [x] Task 5: Add unit tests for arc sequencing, smoothness/adherence scoring, and JSON persistence in `tests/test_mood_trajectory.py`.
-- [ ] Task 6: Integrate `MoodTrajectoryEngine` into `RecommenderService` (`src/music_recommender/service.py`) and Prometheus metrics (`src/music_recommender/telemetry.py`).
-- [ ] Task 7: Add service and telemetry integration tests in `tests/test_service.py`.
+- [x] Task 6: Integrate `MoodTrajectoryEngine` into `RecommenderService` (`src/music_recommender/service.py`) and Prometheus metrics (`src/music_recommender/telemetry.py`).
+- [x] Task 7: Add service and telemetry integration tests in `tests/test_service.py`.
 - [ ] Task 8: Implement `/trajectory/*` endpoints in `api/main.py`.
 - [ ] Task 9: Add API integration tests for `/trajectory/*` in `tests/test_api.py`.
 - [ ] Task 10: Implement CLI commands `trajectory-status` and `trajectory-sequence` in `src/music_recommender/cli.py`.
@@ -22,7 +22,7 @@
 | :--- | :---: | :--- |
 | AC-1: MoodTrajectoryEngine generates target curves for all 5 TrajectoryArc modes and sequences candidates with smoothness & arc-adherence scoring | `Passed` | `tests/test_mood_trajectory.py` |
 | AC-2: MoodTrajectoryEngine infers mood coordinates from metadata tags, tracks sessions, and supports JSON persistence | `Passed` | `tests/test_mood_trajectory.py` |
-| AC-3: RecommenderService exposes mood trajectory methods and Prometheus exports trajectory metrics | `Pending` | `tests/test_service.py` |
+| AC-3: RecommenderService exposes mood trajectory methods and Prometheus exports trajectory metrics | `Passed` | `tests/test_service.py` |
 | AC-4: FastAPI /trajectory/* endpoints validate payloads, sequence playlists, and inspect session trajectories | `Pending` | `tests/test_api.py` |
 | AC-5: CLI commands trajectory-status and trajectory-sequence execute cleanly in text and --json modes | `Pending` | `tests/test_cli.py` |
 | AC-6: Streamlit dashboard renders Mood Trajectory tab cleanly without errors | `Pending` | `tests/test_dashboard.py` |
