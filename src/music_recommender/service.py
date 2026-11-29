@@ -144,6 +144,13 @@ from music_recommender.feature_drift import (
     get_global_drift_monitor,
 )
 from music_recommender.ltr import rank_tracks_with_ltr, rank_with_ltr
+from music_recommender.mood_trajectory import (
+    MoodPoint,
+    MoodTrajectoryEngine,
+    TrajectoryArc,
+    get_global_trajectory_engine,
+    infer_mood_point,
+)
 from music_recommender.postmortem import (
     IncidentSeverity,
     PostmortemEngine,
@@ -240,6 +247,7 @@ class RecommenderService:
         privacy_manager: FederatedPrivacyManager | None = None,
         postmortem_engine: PostmortemEngine | None = None,
         transfer_engine: ColdStartTransferEngine | None = None,
+        trajectory_engine: MoodTrajectoryEngine | None = None,
     ) -> None:
         self.artifact = artifact
         self.cold_start_policy = cold_start_policy
@@ -629,6 +637,10 @@ class RecommenderService:
             self.transfer_engine = get_global_transfer_engine()
         if self.transfer_engine.anchor_count == 0 and self.artifact is not None:
             self.transfer_engine.sync_from_artifact(self.artifact)
+        if trajectory_engine is not None:
+            self.trajectory_engine = trajectory_engine
+        else:
+            self.trajectory_engine = get_global_trajectory_engine()
 
     def _register_default_remediation_handlers(self) -> None:
         """Register built-in self-healing remediation handlers and fallback rules."""
@@ -1953,6 +1965,52 @@ class RecommenderService:
     def list_onboarded_artists(self) -> list[dict[str, Any]]:
         """Return all onboarded cold-start artist records."""
         return [r.to_dict() for r in self.transfer_engine.list_onboarded()]
+
+    def get_mood_trajectory_status(self) -> dict[str, Any]:
+        """Return real-time mood trajectory engine telemetry."""
+        return self.trajectory_engine.get_status()
+
+    def sequence_session_playlist(
+        self,
+        session_id: str,
+        *,
+        arc: TrajectoryArc | str = TrajectoryArc.WARM_UP,
+        candidates: Sequence[MoodPoint | dict[str, Any]] | None = None,
+        max_items: int | None = 10,
+        smoothness_weight: float = 0.4,
+    ) -> dict[str, Any]:
+        """Adaptively sequence a session playlist along the requested mood arc."""
+        points: list[MoodPoint] = []
+        if candidates is not None:
+            for item in candidates:
+                points.append(
+                    item
+                    if isinstance(item, MoodPoint)
+                    else MoodPoint.from_dict(dict(item))
+                )
+        else:
+            metadata = self.artifact.content_artifacts.metadata
+            for row in metadata.to_dict("records"):
+                tags = _split_catalog_terms(row.get("mood_tags", ""))
+                points.append(
+                    infer_mood_point(
+                        item_id=str(row.get("artist_id", "")),
+                        title=str(row.get("artist_name", "")),
+                        mood_tags=tags,
+                    )
+                )
+        return self.trajectory_engine.sequence_playlist(
+            session_id=session_id,
+            candidates=points,
+            arc=arc,
+            max_items=max_items,
+            smoothness_weight=smoothness_weight,
+        ).to_dict()
+
+    def get_session_mood_playlist(self, session_id: str) -> dict[str, Any] | None:
+        """Retrieve a previously sequenced session playlist if present."""
+        playlist = self.trajectory_engine.get_session_playlist(session_id)
+        return playlist.to_dict() if playlist is not None else None
 
     def record_request(
         self,
