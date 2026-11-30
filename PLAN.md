@@ -3,7 +3,24 @@
 This plan tracks completed phases, the current phase, and next steps.
 It is updated incrementally as phases land.
 
-## Current milestone (0.50.0) — ready for review (branch `phase/193-cold-start-onboarding`, PR #50)
+## Current milestone (0.51.0) — ready for review (branch `phase/195-session-mood-trajectory`, PR #51)
+
+Real-Time Listening Session Mood Trajectory & Adaptive Playlist Sequencing.
+The 0.50.0 release delivered cross-platform cold-start metadata transfer learning and semantic artist onboarding.
+This milestone equips the platform with real-time listening session mood trajectory modeling and adaptive playlist sequencing:
+a Mood Trajectory Engine (`MoodTrajectoryEngine`, `TrajectoryArc`, `MoodPoint`, `SequencedPlaylist`) generating smooth energy/valence arcs (`warm_up`, `cool_down`, `peak_arc`, `steady_vibe`, `mood_lift`) with transition smoothness and arc-adherence scoring and JSON persistence;
+integration with `RecommenderService`, Prometheus telemetry, FastAPI `/trajectory/*` routes, operator CLI (`trajectory-status`, `trajectory-sequence`), and Streamlit dashboard (`Mood Trajectory`).
+
+- Phase 195 — Session mood trajectory modeling & smoothness scoring (`mood_trajectory.py`, completed).
+- Phase 196 — Adaptive playlist sequencing, API/CLI/dashboard integration, and CI release (completed).
+
+## Next milestone (0.52.0) — planned
+
+Multi-Tenant Cost Attribution, Serving SLO Budgeting, and Capacity Forecasting.
+- Phase 197 — Per-tenant serving cost attribution & unit-economics ledger.
+- Phase 198 — Capacity forecasting, API/CLI/dashboard integration, and CI release.
+
+## Previous milestone (0.50.0) — shipped (branch `phase/193-cold-start-onboarding`, PR #50)
 
 Cross-Platform Cold-Start Metadata Transfer Learning and Semantic Artist Onboarding.
 The 0.49.0 release delivered automated incident postmortem synthesis, root-cause runbooks, and SLA reporting.
@@ -13,12 +30,6 @@ integration with `RecommenderService`, Prometheus telemetry, FastAPI `/onboardin
 
 - Phase 193 — Metadata feature transfer & cold-start embedding alignment (`cold_start_transfer.py`, completed).
 - Phase 194 — Onboarding pipeline, API/CLI/dashboard integration, and CI release (completed).
-
-## Next milestone (0.51.0) — planned
-
-Real-Time Listening Session Mood Trajectory & Adaptive Playlist Sequencing.
-- Phase 195 — Session mood trajectory modeling & smoothness scoring.
-- Phase 196 — Adaptive playlist sequencing, API/CLI/dashboard integration, and CI release.
 
 ## Previous milestone (0.49.0) — shipped (branch `phase/191-incident-postmortems`, PR #48 & PR #49)
 

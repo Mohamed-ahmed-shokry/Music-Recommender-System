@@ -6786,5 +6786,107 @@ def onboard_artist_command(
     typer.echo(f"Nearest Anchors: {anchors}")
 
 
+def _get_trajectory_engine_or_service() -> tuple[Any | None, Any]:
+    from music_recommender.mood_trajectory import get_global_trajectory_engine
+
+    service: RecommenderService | None = None
+    try:
+        service = RecommenderService.from_artifacts()
+    except Exception as exc:
+        logger.debug("RecommenderService unavailable: %s", exc)
+
+    if service is not None:
+        return service, service.trajectory_engine
+    return None, get_global_trajectory_engine()
+
+
+@app.command("trajectory-status")
+def trajectory_status_command(
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON mood trajectory status."),
+    ] = False,
+) -> None:
+    """Display active mood trajectory sessions and smoothness telemetry."""
+    _service, engine = _get_trajectory_engine_or_service()
+    status = engine.get_status()
+    if as_json:
+        typer.echo(json.dumps(status, indent=2))
+        return
+
+    typer.secho("=== Real-Time Mood Trajectory Status ===", bold=True)
+    typer.echo(f"Active Sessions:     {status['active_sessions']}")
+    typer.echo(f"Playlists Sequenced: {status['playlists_sequenced_total']}")
+    typer.echo(f"Mean Smoothness:     {status['mean_smoothness']:.4f}")
+    typer.echo(f"Mean Arc Adherence:  {status['mean_arc_adherence']:.4f}")
+
+
+@app.command("trajectory-sequence")
+def trajectory_sequence_command(
+    session_id: Annotated[
+        str,
+        typer.Argument(help="Listening session identifier."),
+    ],
+    arc: Annotated[
+        str,
+        typer.Option(
+            "--arc",
+            help="Mood arc (warm_up, cool_down, peak_arc, steady_vibe, mood_lift).",
+        ),
+    ] = "warm_up",
+    top_k: Annotated[
+        int,
+        typer.Option("--top-k", help="Maximum number of items to sequence."),
+    ] = 5,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON sequenced playlist."),
+    ] = False,
+) -> None:
+    """Adaptively sequence a session playlist along a target mood trajectory."""
+    from music_recommender.mood_trajectory import MoodPoint
+
+    service, engine = _get_trajectory_engine_or_service()
+    try:
+        if service is not None:
+            playlist = service.sequence_session_playlist(
+                session_id=session_id,
+                arc=arc,
+                max_items=top_k,
+            )
+        else:
+            default_pool = [
+                MoodPoint("sample_1", "Ambient Dawn", energy=0.22, valence=0.55),
+                MoodPoint("sample_2", "Warm Groove", energy=0.52, valence=0.68),
+                MoodPoint("sample_3", "Peak Synth", energy=0.88, valence=0.82),
+            ]
+            playlist = engine.sequence_playlist(
+                session_id=session_id,
+                candidates=default_pool,
+                arc=arc,
+                max_items=top_k,
+            ).to_dict()
+    except ValueError as exc:
+        typer.secho(f"Invalid trajectory request: {exc}", fg=typer.colors.RED)
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(json.dumps(playlist, indent=2))
+        return
+
+    typer.secho(
+        f"=== Sequenced Playlist: {session_id} ({playlist['arc']}) ===", bold=True
+    )
+    typer.echo(
+        f"Smoothness: {playlist['smoothness_score']:.4f} | "
+        f"Adherence: {playlist['arc_adherence_score']:.4f}"
+    )
+    for idx, item in enumerate(playlist["items"], start=1):
+        typer.echo(
+            f"  {idx}. {item['title']} "
+            f"(E={item['energy']:.2f}, V={item['valence']:.2f})"
+        )
+
+
 if __name__ == "__main__":
     app()  # pragma: no cover - CLI entry point invoked by `python -m`

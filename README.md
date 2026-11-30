@@ -1204,6 +1204,13 @@ Threshold alerts over the metrics above are declared once in `music_recommender.
     uv run music-recommender onboard-artist ext_001 --name "Nova Synth" --platform spotify --genres synthwave,electronic --moods energetic
     ```
 
+21. **Real-Time Listening Session Mood Trajectory & Adaptive Playlist Sequencing** — Order session playlists along smooth energy/valence arcs (`warm_up`, `cool_down`, `peak_arc`, `steady_vibe`, `mood_lift`) with transition smoothness scoring:
+
+    ```bash
+    uv run music-recommender trajectory-status                       # inspect active sessions & smoothness scores
+    uv run music-recommender trajectory-sequence sess_01 --arc warm_up --top-k 5
+    ```
+
 ## API Reference
 
 Train before starting the API:
@@ -1321,6 +1328,9 @@ uv run uvicorn api.main:app --reload
 | `POST` | `/onboarding/artists` | Project and onboard a zero-interaction external artist |
 | `GET` | `/onboarding/artists` | List all onboarded cold-start artists |
 | `GET` | `/onboarding/artists/{artist_id}` | Retrieve a specific onboarded cold-start artist record |
+| `GET` | `/trajectory/status` | Return real-time mood trajectory engine telemetry |
+| `POST` | `/trajectory/sequence` | Adaptively sequence a session playlist along a target mood arc |
+| `GET` | `/trajectory/sessions/{session_id}` | Retrieve a previously sequenced listening session playlist |
 
 Example requests:
 

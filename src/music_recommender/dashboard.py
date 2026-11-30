@@ -1809,6 +1809,29 @@ def _render_onboarding_tab(service: RecommenderService) -> None:
     )
 
 
+def _render_trajectory_tab(service: RecommenderService) -> None:
+    """Render real-time listening session mood trajectory & playlist metrics."""
+    st.subheader("Listening Session Mood Trajectory & Sequencing")
+    st.caption(
+        "Monitor adaptive playlist sequencing sessions, transition smoothness, "
+        "and energy/valence arc adherence."
+    )
+    if not hasattr(service, "get_mood_trajectory_status"):
+        st.info("Mood trajectory telemetry is unavailable for this service.")
+        return
+
+    status = service.get_mood_trajectory_status()
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Active Sessions", int(status.get("active_sessions", 0)))
+    col2.metric("Playlists Sequenced", int(status.get("playlists_sequenced_total", 0)))
+    col3.metric("Mean Smoothness", f"{float(status.get('mean_smoothness', 0.0)):.3f}")
+    col4.metric(
+        "Mean Arc Adherence", f"{float(status.get('mean_arc_adherence', 0.0)):.3f}"
+    )
+    arcs = ", ".join(status.get("supported_arcs", []))
+    st.caption(f"Supported Arcs: {arcs}")
+
+
 def render_dashboard(service: RecommenderService) -> None:
     """Render the dashboard using an already loaded recommender service."""
     health = service.health()
@@ -2046,6 +2069,7 @@ def render_dashboard(service: RecommenderService) -> None:
             "Privacy & DP Budgets",
             "Postmortems & SLA",
             "Cold-Start Onboarding",
+            "Mood Trajectory",
         ]
     )
     with tabs[0]:
@@ -2095,6 +2119,8 @@ def render_dashboard(service: RecommenderService) -> None:
         _render_postmortem_tab(service)
     with tabs[16]:
         _render_onboarding_tab(service)
+    with tabs[17]:
+        _render_trajectory_tab(service)
 
 
 def main() -> None:

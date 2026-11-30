@@ -4933,3 +4933,59 @@ def test_onboarding_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     data = json.loads(res_status_json.output)
     assert data["onboarded_count"] == 2
     assert data["anchors_registered"] == 1
+
+
+def test_trajectory_cli(monkeypatch: pytest.MonkeyPatch) -> None:
+    from typer.testing import CliRunner
+
+    from music_recommender.mood_trajectory import (
+        MoodTrajectoryEngine,
+        set_global_trajectory_engine,
+    )
+
+    engine = MoodTrajectoryEngine()
+    set_global_trajectory_engine(engine)
+    monkeypatch.setattr(
+        cli.RecommenderService,
+        "from_artifacts",
+        staticmethod(
+            lambda *args, **kwargs: (_ for _ in ()).throw(FileNotFoundError())
+        ),
+    )
+
+    runner = CliRunner()
+
+    # 1. Sequence playlist in JSON and text modes
+    res_json = runner.invoke(
+        cli.app,
+        ["trajectory-sequence", "sess-cli-1", "--arc", "cool_down", "--json"],
+    )
+    assert res_json.exit_code == 0
+    payload = json.loads(res_json.output)
+    assert payload["arc"] == "cool_down"
+    assert payload["items"][0]["item_id"] == "sample_3"
+
+    res_text = runner.invoke(
+        cli.app,
+        ["trajectory-sequence", "sess-cli-2", "--arc", "warm_up"],
+    )
+    assert res_text.exit_code == 0
+    assert "Sequenced Playlist: sess-cli-2 (warm_up)" in res_text.output
+
+    # 2. Invalid arc returns exit code 1
+    res_bad = runner.invoke(
+        cli.app,
+        ["trajectory-sequence", "sess-bad", "--arc", "invalid_arc"],
+    )
+    assert res_bad.exit_code == 1
+
+    # 3. trajectory-status text & --json
+    res_status = runner.invoke(cli.app, ["trajectory-status"])
+    assert res_status.exit_code == 0
+    assert "Real-Time Mood Trajectory Status" in res_status.output
+
+    res_status_json = runner.invoke(cli.app, ["trajectory-status", "--json"])
+    assert res_status_json.exit_code == 0
+    status = json.loads(res_status_json.output)
+    assert status["active_sessions"] == 2
+    assert status["playlists_sequenced_total"] == 2
