@@ -968,6 +968,46 @@ def collect_service_metric_families(
             )
             families.append(smooth_fam)
 
+    # 14. Multi-Tenant Cost Attribution & Capacity Metrics
+    cost_eng = getattr(service, "cost_engine", None) if service is not None else None
+    if cost_eng is not None and hasattr(cost_eng, "get_status"):
+        with contextlib.suppress(Exception):
+            c_status = cost_eng.get_status()
+            c_labels = dict(custom_labels) if custom_labels else {}
+
+            usd_fam = MetricFamily(
+                name="music_recommender_cost_attributed_usd_total",
+                help_text="Cumulative multi-tenant attributed serving cost in USD.",
+                metric_type=MetricType.COUNTER,
+            )
+            usd_fam.add_sample(
+                value=float(c_status.get("total_cost_usd", 0.0)),
+                labels=c_labels,
+            )
+            families.append(usd_fam)
+
+            tenants_fam = MetricFamily(
+                name="music_recommender_cost_tenants_tracked",
+                help_text="Total tenants tracked in the cost attribution ledger.",
+                metric_type=MetricType.GAUGE,
+            )
+            tenants_fam.add_sample(
+                value=int(c_status.get("tenants_tracked", 0)),
+                labels=c_labels,
+            )
+            families.append(tenants_fam)
+
+            over_fam = MetricFamily(
+                name="music_recommender_cost_tenants_over_budget",
+                help_text="Number of tenants currently exceeding monthly USD budget.",
+                metric_type=MetricType.GAUGE,
+            )
+            over_fam.add_sample(
+                value=int(c_status.get("tenants_over_budget", 0)),
+                labels=c_labels,
+            )
+            families.append(over_fam)
+
     return families
 
 
