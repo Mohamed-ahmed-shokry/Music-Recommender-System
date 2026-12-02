@@ -12,7 +12,7 @@
 - [x] Task 9: Add API integration tests for `/cost/*` in `tests/test_api.py`.
 - [x] Task 10: Implement CLI commands `cost-status` and `capacity-forecast` in `src/music_recommender/cli.py`.
 - [x] Task 11: Add CLI tests in `tests/test_cli.py`.
-- [ ] Task 12: Add `"Cost & Capacity"` tab to `src/music_recommender/dashboard.py` and test in `tests/test_dashboard.py`.
+- [x] Task 12: Add `"Cost & Capacity"` tab to `src/music_recommender/dashboard.py` and test in `tests/test_dashboard.py`.
 - [ ] Task 13: Update `README.md`, `CHANGELOG.md`, `PLAN.md`, and `docs/PROGRESS.md` for `0.52.0`.
 - [ ] Task 14: Bump version to `0.52.0` in `pyproject.toml`, run `uv lock`, and `uv build`.
 - [ ] Task 15: Run full local CI-parity checks, push to remote, monitor Draft PR CI to 100% green.
@@ -25,7 +25,7 @@
 | AC-3: RecommenderService exposes cost/capacity methods and Prometheus exports cost attribution metrics | `Passed` | `tests/test_service.py` |
 | AC-4: FastAPI /cost/* endpoints validate payloads, record usage, inspect tenant spend, and run capacity forecasts | `Passed` | `tests/test_api.py` |
 | AC-5: CLI commands cost-status and capacity-forecast execute cleanly in text and --json modes | `Passed` | `tests/test_cli.py` |
-| AC-6: Streamlit dashboard renders Cost & Capacity tab cleanly without errors | `Pending` | `tests/test_dashboard.py` |
+| AC-6: Streamlit dashboard renders Cost & Capacity tab cleanly without errors | `Passed` | `tests/test_dashboard.py` |
 | AC-7: All local CI-parity checks and remote CI workflow runs pass 100% | `Pending` | Local checks + GitHub Actions runs |
 
 ## 3. Autonomous Decisions Log
