@@ -1211,6 +1211,13 @@ Threshold alerts over the metrics above are declared once in `music_recommender.
     uv run music-recommender trajectory-sequence sess_01 --arc warm_up --top-k 5
     ```
 
+22. **Multi-Tenant Cost Attribution, Serving SLO Budgeting & Capacity Forecasting** — Attribute per-tenant serving/training USD costs and forecast replica capacity via linear trend extrapolation:
+
+    ```bash
+    uv run music-recommender cost-status                             # inspect multi-tenant USD spend & budget alerts
+    uv run music-recommender capacity-forecast --samples 100000,120000,140000 --horizon-days 30
+    ```
+
 ## API Reference
 
 Train before starting the API:
@@ -1331,6 +1338,10 @@ uv run uvicorn api.main:app --reload
 | `GET` | `/trajectory/status` | Return real-time mood trajectory engine telemetry |
 | `POST` | `/trajectory/sequence` | Adaptively sequence a session playlist along a target mood arc |
 | `GET` | `/trajectory/sessions/{session_id}` | Retrieve a previously sequenced listening session playlist |
+| `GET` | `/cost/status` | Return multi-tenant cost attribution and budget status |
+| `POST` | `/cost/usage` | Record billable resource usage for a tenant |
+| `GET` | `/cost/tenants/{tenant_id}` | Return attributed USD cost summary for a tenant |
+| `POST` | `/cost/forecast` | Forecast future serving demand, replicas, headroom, and monthly cost |
 
 Example requests:
 
