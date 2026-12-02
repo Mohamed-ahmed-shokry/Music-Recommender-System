@@ -2,10 +2,10 @@
 
 ## 1. Micro-Task Checklist
 - [x] Task 1: Define Phase 197 & 198 roadmap, update `PLAN.md`, and initialize `docs/PROGRESS.md`.
-- [ ] Task 2: Implement `ResourceCategory`, `CostRateCard`, `TenantBudgetPolicy`, `TenantCostSummary`, and `CapacityForecast` in `src/music_recommender/cost_attribution.py`.
-- [ ] Task 3: Add unit tests for cost attribution models in `tests/test_cost_attribution.py`.
-- [ ] Task 4: Implement `CostAttributionEngine` and global accessors in `src/music_recommender/cost_attribution.py`.
-- [ ] Task 5: Add unit tests for tenant usage attribution, budget alerts, capacity forecasting, and JSON persistence in `tests/test_cost_attribution.py`.
+- [x] Task 2: Implement `ResourceCategory`, `CostRateCard`, `TenantBudgetPolicy`, `TenantCostSummary`, and `CapacityForecast` in `src/music_recommender/cost_attribution.py`.
+- [x] Task 3: Add unit tests for cost attribution models in `tests/test_cost_attribution.py`.
+- [x] Task 4: Implement `CostAttributionEngine` and global accessors in `src/music_recommender/cost_attribution.py`.
+- [x] Task 5: Add unit tests for tenant usage attribution, budget alerts, capacity forecasting, and JSON persistence in `tests/test_cost_attribution.py`.
 - [ ] Task 6: Integrate `CostAttributionEngine` into `RecommenderService` (`src/music_recommender/service.py`) and Prometheus metrics (`src/music_recommender/telemetry.py`).
 - [ ] Task 7: Add service and telemetry integration tests in `tests/test_service.py`.
 - [ ] Task 8: Implement `/cost/*` endpoints in `api/main.py`.
@@ -20,8 +20,8 @@
 ## 2. Acceptance Criteria Tracking
 | Criterion | Status | Verification Evidence |
 | :--- | :---: | :--- |
-| AC-1: CostAttributionEngine attributes per-tenant resource usage using CostRateCard and flags budget overages | `Pending` | `tests/test_cost_attribution.py` |
-| AC-2: CostAttributionEngine forecasts serving capacity via linear trend extrapolation and supports JSON persistence | `Pending` | `tests/test_cost_attribution.py` |
+| AC-1: CostAttributionEngine attributes per-tenant resource usage using CostRateCard and flags budget overages | `Passed` | `tests/test_cost_attribution.py` |
+| AC-2: CostAttributionEngine forecasts serving capacity via linear trend extrapolation and supports JSON persistence | `Passed` | `tests/test_cost_attribution.py` |
 | AC-3: RecommenderService exposes cost/capacity methods and Prometheus exports cost attribution metrics | `Pending` | `tests/test_service.py` |
 | AC-4: FastAPI /cost/* endpoints validate payloads, record usage, inspect tenant spend, and run capacity forecasts | `Pending` | `tests/test_api.py` |
 | AC-5: CLI commands cost-status and capacity-forecast execute cleanly in text and --json modes | `Pending` | `tests/test_cli.py` |
