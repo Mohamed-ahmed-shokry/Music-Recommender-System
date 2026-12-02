@@ -6888,5 +6888,103 @@ def trajectory_sequence_command(
         )
 
 
+def _get_cost_engine_or_service() -> tuple[Any | None, Any]:
+    from music_recommender.cost_attribution import get_global_cost_engine
+
+    service: RecommenderService | None = None
+    try:
+        service = RecommenderService.from_artifacts()
+    except Exception as exc:
+        logger.debug("RecommenderService unavailable: %s", exc)
+
+    if service is not None:
+        return service, service.cost_engine
+    return None, get_global_cost_engine()
+
+
+@app.command("cost-status")
+def cost_status_command(
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON multi-tenant cost status."),
+    ] = False,
+) -> None:
+    """Display multi-tenant cost attribution spend and budget alert counts."""
+    _service, engine = _get_cost_engine_or_service()
+    status = engine.get_status()
+    if as_json:
+        typer.echo(json.dumps(status, indent=2))
+        return
+
+    typer.secho("=== Multi-Tenant Cost Attribution Status ===", bold=True)
+    typer.echo(f"Tracked Tenants:     {status['tenants_tracked']}")
+    typer.echo(f"Total Requests:      {status['total_requests']}")
+    typer.echo(f"Total Cost (USD):    ${status['total_cost_usd']:.4f}")
+    typer.echo(f"Over-Budget Tenants: {status['tenants_over_budget']}")
+
+
+@app.command("capacity-forecast")
+def capacity_forecast_command(
+    samples: Annotated[
+        str | None,
+        typer.Option(
+            "--samples",
+            help="Comma-separated daily request counts for linear trend extrapolation.",
+        ),
+    ] = None,
+    horizon_days: Annotated[
+        int,
+        typer.Option("--horizon-days", help="Forecast horizon in days."),
+    ] = 30,
+    current_replicas: Annotated[
+        int,
+        typer.Option("--current-replicas", help="Current serving replica count."),
+    ] = 2,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON capacity forecast."),
+    ] = False,
+) -> None:
+    """Forecast serving request growth, recommended replicas, and monthly spend."""
+    _service, engine = _get_cost_engine_or_service()
+    parsed_samples: list[float] | None = None
+    if samples is not None and samples.strip():
+        try:
+            parsed_samples = [
+                float(part.strip()) for part in samples.split(",") if part.strip()
+            ]
+        except ValueError as exc:
+            typer.secho(f"Invalid --samples value: {exc}", fg=typer.colors.RED)
+            raise typer.Exit(code=1) from exc
+    try:
+        report = engine.forecast_capacity(
+            daily_request_samples=parsed_samples,
+            horizon_days=horizon_days,
+            current_replicas=current_replicas,
+        ).to_dict()
+    except ValueError as exc:
+        typer.secho(f"Invalid forecast parameters: {exc}", fg=typer.colors.RED)
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(json.dumps(report, indent=2))
+        return
+
+    typer.secho(
+        f"=== Capacity Forecast ({report['horizon_days']}d Horizon) ===", bold=True
+    )
+    typer.echo(
+        f"Daily Requests: {report['current_daily_requests']:.0f} -> "
+        f"{report['projected_daily_requests']:.0f} "
+        f"({report['growth_rate_daily_pct']:+.2f}%/day)"
+    )
+    typer.echo(
+        f"Replicas:       {report['current_replicas']} current -> "
+        f"{report['recommended_replicas']} recommended "
+        f"(headroom={report['headroom_pct']:.1f}%)"
+    )
+    typer.echo(f"Est. Monthly:   ${report['projected_monthly_cost_usd']:.2f}")
+
+
 if __name__ == "__main__":
     app()  # pragma: no cover - CLI entry point invoked by `python -m`
