@@ -3,7 +3,7 @@
 This plan tracks completed phases, the current phase, and next steps.
 It is updated incrementally as phases land.
 
-## Current milestone (0.52.0) — in progress (branch `phase/197-cost-attribution-capacity`)
+## Current milestone (0.52.0) — ready for review (branch `phase/197-cost-attribution-capacity`, PR #52)
 
 Multi-Tenant Cost Attribution, Serving SLO Budgeting, and Capacity Forecasting.
 The 0.51.0 release delivered real-time listening session mood trajectory modeling and adaptive playlist sequencing.
@@ -11,8 +11,8 @@ This milestone equips the platform with FinOps multi-tenant cost attribution, se
 a Cost Attribution & Capacity Engine (`CostAttributionEngine`, `ResourceCategory`, `CostRateCard`, `TenantBudgetPolicy`, `TenantCostSummary`, `CapacityForecast`) tracking per-tenant USD spend across inference, compute, storage, egress, and training, plus linear-trend replica/cost capacity forecasting and JSON persistence;
 integration with `RecommenderService`, Prometheus telemetry, FastAPI `/cost/*` routes, operator CLI (`cost-status`, `capacity-forecast`), and Streamlit dashboard (`Cost & Capacity`).
 
-- Phase 197 — Per-tenant serving cost attribution & unit-economics ledger (`cost_attribution.py`, in progress).
-- Phase 198 — Capacity forecasting, API/CLI/dashboard integration, and CI release (pending).
+- Phase 197 — Per-tenant serving cost attribution & unit-economics ledger (`cost_attribution.py`, completed).
+- Phase 198 — Capacity forecasting, API/CLI/dashboard integration, and CI release (completed).
 
 ## Next milestone (0.53.0) — planned
 
