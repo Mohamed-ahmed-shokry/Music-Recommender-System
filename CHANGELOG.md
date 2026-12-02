@@ -5,6 +5,20 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.52.0] - 2026-12-02
+
+### Added
+
+- **Multi-Tenant Cost Attribution & Unit-Economics Ledger (Phase 197):**
+  - Implemented `CostAttributionEngine` in `src/music_recommender/cost_attribution.py` with `ResourceCategory`, `CostRateCard`, `TenantBudgetPolicy`, `TenantCostSummary`, and `CapacityForecast`.
+  - Added per-tenant USD attribution across inference, feature store CPU, storage, egress, and training, with budget alert/overage flags and JSON state snapshot persistence.
+
+- **Linear Capacity Forecasting, Telemetry & Operator Controls (Phase 198):**
+  - Added OLS linear-trend capacity forecasting (`forecast_capacity()`) estimating future daily requests, recommended serving replicas, headroom percentage, and projected monthly USD spend.
+  - Integrated `CostAttributionEngine` into `RecommenderService` and Prometheus exposition (`music_recommender_cost_attributed_usd_total`, `music_recommender_cost_tenants_tracked`, `music_recommender_cost_tenants_over_budget`).
+  - Added FastAPI routes `GET /cost/status`, `POST /cost/usage`, `GET /cost/tenants/{tenant_id}`, and `POST /cost/forecast`.
+  - Added operator CLI commands `music-recommender cost-status` and `music-recommender capacity-forecast`, plus the `"Cost & Capacity"` Streamlit dashboard tab.
+
 ## [0.51.0] - 2026-11-29
 
 ### Added
