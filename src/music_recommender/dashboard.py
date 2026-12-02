@@ -1832,6 +1832,29 @@ def _render_trajectory_tab(service: RecommenderService) -> None:
     st.caption(f"Supported Arcs: {arcs}")
 
 
+def _render_cost_tab(service: RecommenderService) -> None:
+    """Render multi-tenant FinOps cost attribution & capacity metrics."""
+    st.subheader("Multi-Tenant Cost Attribution & Capacity")
+    st.caption(
+        "Monitor per-tenant USD spend, budget overages, and serving request volume."
+    )
+    if not hasattr(service, "get_cost_attribution_status"):
+        st.info("Cost attribution telemetry is unavailable for this service.")
+        return
+
+    status = service.get_cost_attribution_status()
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Tracked Tenants", int(status.get("tenants_tracked", 0)))
+    col2.metric("Total Cost (USD)", f"${float(status.get('total_cost_usd', 0.0)):.2f}")
+    col3.metric("Over-Budget Tenants", int(status.get("tenants_over_budget", 0)))
+    col4.metric("Total Requests", int(status.get("total_requests", 0)))
+    rc = status.get("rate_card", {})
+    st.caption(
+        f"Rate Card: ${rc.get('usd_per_1k_requests', 0.04)}/1k req | "
+        f"${rc.get('usd_per_training_minute', 0.05)}/train min"
+    )
+
+
 def render_dashboard(service: RecommenderService) -> None:
     """Render the dashboard using an already loaded recommender service."""
     health = service.health()
@@ -2070,6 +2093,7 @@ def render_dashboard(service: RecommenderService) -> None:
             "Postmortems & SLA",
             "Cold-Start Onboarding",
             "Mood Trajectory",
+            "Cost & Capacity",
         ]
     )
     with tabs[0]:
@@ -2121,6 +2145,8 @@ def render_dashboard(service: RecommenderService) -> None:
         _render_onboarding_tab(service)
     with tabs[17]:
         _render_trajectory_tab(service)
+    with tabs[18]:
+        _render_cost_tab(service)
 
 
 def main() -> None:
