@@ -3,7 +3,24 @@
 This plan tracks completed phases, the current phase, and next steps.
 It is updated incrementally as phases land.
 
-## Current milestone (0.51.0) — ready for review (branch `phase/195-session-mood-trajectory`, PR #51)
+## Current milestone (0.52.0) — in progress (branch `phase/197-cost-attribution-capacity`)
+
+Multi-Tenant Cost Attribution, Serving SLO Budgeting, and Capacity Forecasting.
+The 0.51.0 release delivered real-time listening session mood trajectory modeling and adaptive playlist sequencing.
+This milestone equips the platform with FinOps multi-tenant cost attribution, serving SLO budget guardrails, and capacity forecasting:
+a Cost Attribution & Capacity Engine (`CostAttributionEngine`, `ResourceCategory`, `CostRateCard`, `TenantBudgetPolicy`, `TenantCostSummary`, `CapacityForecast`) tracking per-tenant USD spend across inference, compute, storage, egress, and training, plus linear-trend replica/cost capacity forecasting and JSON persistence;
+integration with `RecommenderService`, Prometheus telemetry, FastAPI `/cost/*` routes, operator CLI (`cost-status`, `capacity-forecast`), and Streamlit dashboard (`Cost & Capacity`).
+
+- Phase 197 — Per-tenant serving cost attribution & unit-economics ledger (`cost_attribution.py`, in progress).
+- Phase 198 — Capacity forecasting, API/CLI/dashboard integration, and CI release (pending).
+
+## Next milestone (0.53.0) — planned
+
+Automated Model Card Generation, Bias & Fairness Auditing, and Compliance Export.
+- Phase 199 — Popularity/exposure fairness auditor & bias metrics engine.
+- Phase 200 — Automated Markdown/JSON model card exporter, API/CLI/dashboard integration, and CI release.
+
+## Previous milestone (0.51.0) — shipped (branch `phase/195-session-mood-trajectory`, PR #51)
 
 Real-Time Listening Session Mood Trajectory & Adaptive Playlist Sequencing.
 The 0.50.0 release delivered cross-platform cold-start metadata transfer learning and semantic artist onboarding.
@@ -13,12 +30,6 @@ integration with `RecommenderService`, Prometheus telemetry, FastAPI `/trajector
 
 - Phase 195 — Session mood trajectory modeling & smoothness scoring (`mood_trajectory.py`, completed).
 - Phase 196 — Adaptive playlist sequencing, API/CLI/dashboard integration, and CI release (completed).
-
-## Next milestone (0.52.0) — planned
-
-Multi-Tenant Cost Attribution, Serving SLO Budgeting, and Capacity Forecasting.
-- Phase 197 — Per-tenant serving cost attribution & unit-economics ledger.
-- Phase 198 — Capacity forecasting, API/CLI/dashboard integration, and CI release.
 
 ## Previous milestone (0.50.0) — shipped (branch `phase/193-cold-start-onboarding`, PR #50)
 
