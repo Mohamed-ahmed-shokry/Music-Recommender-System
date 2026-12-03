@@ -3,7 +3,7 @@
 This plan tracks completed phases, the current phase, and next steps.
 It is updated incrementally as phases land.
 
-## Current milestone (0.53.0) — in progress (branch `phase/199-model-card-fairness`)
+## Current milestone (0.53.0) — ready for review (branch `phase/199-model-card-fairness`, PR #53)
 
 Automated Model Card Generation, Bias & Fairness Auditing, and Compliance Export.
 The 0.52.0 release delivered multi-tenant cost attribution, serving SLO budgeting, and capacity forecasting.
@@ -11,8 +11,8 @@ This milestone equips the platform with automated bias/fairness auditing and str
 a Model Card & Fairness Engine (`ModelCardFairnessEngine`, `ComplianceStatus`, `FairnessThresholds`, `FairnessAuditReport`, `ModelCard`) computing exposure Gini, long-tail share, catalog coverage, and group disparity, generating Markdown/JSON model cards with JSON persistence;
 integration with `RecommenderService`, Prometheus telemetry, FastAPI `/governance/*` routes, operator CLI (`fairness-audit`, `model-card`), and Streamlit dashboard (`Model Card & Fairness`).
 
-- Phase 199 — Popularity/exposure fairness auditor & bias metrics engine (`model_card.py`, in progress).
-- Phase 200 — Automated Markdown/JSON model card exporter, API/CLI/dashboard integration, and CI release (pending).
+- Phase 199 — Popularity/exposure fairness auditor & bias metrics engine (`model_card.py`, completed).
+- Phase 200 — Automated Markdown/JSON model card exporter, API/CLI/dashboard integration, and CI release (completed).
 
 ## Next milestone (0.54.0) — planned
 
