@@ -4142,3 +4142,64 @@ def test_cost_attribution_api_endpoints() -> None:
         assert res_fc.json()["recommended_replicas"] >= 1
     finally:
         api_main.service = original_service
+
+
+def test_governance_api_endpoints() -> None:
+    from music_recommender.model_card import (
+        ModelCardFairnessEngine,
+        set_global_model_card_engine,
+    )
+
+    original_service = api_main.service
+    engine = ModelCardFairnessEngine()
+    set_global_model_card_engine(engine)
+    api_main.service = None
+    try:
+        client = TestClient(api_main.app)
+
+        # 1. Latest card before generation -> 404
+        assert client.get("/governance/model-card/latest").status_code == 404
+
+        # 2. Run fairness audit
+        res_audit = client.post(
+            "/governance/fairness/audit",
+            json={
+                "recommendations_by_user": {
+                    "u1": ["a1", "a2"],
+                    "u2": ["a3", "a4"],
+                },
+                "catalog_item_ids": ["a1", "a2", "a3", "a4"],
+                "item_groups": {"a1": "pop", "a2": "pop", "a3": "jazz", "a4": "jazz"},
+            },
+        )
+        assert res_audit.status_code == 200
+        assert res_audit.json()["status"] == "compliant"
+        assert res_audit.json()["exposure_gini"] == 0.0
+
+        # 3. Extra field rejected (422)
+        assert (
+            client.post(
+                "/governance/model-card",
+                json={"model_version": "0.53.0", "extra": 1},
+            ).status_code
+            == 422
+        )
+
+        # 4. Generate and retrieve latest model card + status
+        res_card = client.post(
+            "/governance/model-card",
+            json={"model_name": "music-als", "model_version": "0.53.0"},
+        )
+        assert res_card.status_code == 200
+        assert "# Model Card: music-als (v0.53.0)" in res_card.json()["markdown"]
+
+        res_latest = client.get("/governance/model-card/latest")
+        assert res_latest.status_code == 200
+        assert res_latest.json()["model_name"] == "music-als"
+
+        res_status = client.get("/governance/status")
+        assert res_status.status_code == 200
+        assert res_status.json()["audits_run_total"] == 1
+        assert res_status.json()["cards_generated_total"] == 1
+    finally:
+        api_main.service = original_service
