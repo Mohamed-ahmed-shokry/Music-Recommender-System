@@ -10,8 +10,8 @@
 - [x] Task 7: Add service and telemetry integration tests in `tests/test_service.py`.
 - [x] Task 8: Implement `/governance/*` endpoints in `api/main.py`.
 - [x] Task 9: Add API integration tests for `/governance/*` in `tests/test_api.py`.
-- [ ] Task 10: Implement CLI commands `fairness-audit` and `model-card` in `src/music_recommender/cli.py`.
-- [ ] Task 11: Add CLI tests in `tests/test_cli.py`.
+- [x] Task 10: Implement CLI commands `fairness-audit` and `model-card` in `src/music_recommender/cli.py`.
+- [x] Task 11: Add CLI tests in `tests/test_cli.py`.
 - [ ] Task 12: Add `"Model Card & Fairness"` tab to `src/music_recommender/dashboard.py` and test in `tests/test_dashboard.py`.
 - [ ] Task 13: Update `README.md`, `CHANGELOG.md`, `PLAN.md`, and `docs/PROGRESS.md` for `0.53.0`.
 - [ ] Task 14: Bump version to `0.53.0` in `pyproject.toml`, run `uv lock`, and `uv build`.
@@ -24,7 +24,7 @@
 | AC-2: ModelCardFairnessEngine generates structured ModelCard reports with Markdown export and JSON persistence | `Passed` | `tests/test_model_card.py` |
 | AC-3: RecommenderService exposes fairness/model-card methods and Prometheus exports governance metrics | `Passed` | `tests/test_service.py` |
 | AC-4: FastAPI /governance/* endpoints validate payloads, run fairness audits, and generate/serve model cards | `Passed` | `tests/test_api.py` |
-| AC-5: CLI commands fairness-audit and model-card execute cleanly in text/Markdown and --json modes | `Pending` | `tests/test_cli.py` |
+| AC-5: CLI commands fairness-audit and model-card execute cleanly in text/Markdown and --json modes | `Passed` | `tests/test_cli.py` |
 | AC-6: Streamlit dashboard renders Model Card & Fairness tab cleanly without errors | `Pending` | `tests/test_dashboard.py` |
 | AC-7: All local CI-parity checks and remote CI workflow runs pass 100% | `Pending` | Local checks + GitHub Actions runs |
 
