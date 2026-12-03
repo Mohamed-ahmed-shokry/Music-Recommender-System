@@ -6,8 +6,8 @@
 - [x] Task 3: Add unit tests for fairness models, Gini calculation, and Markdown export in `tests/test_model_card.py`.
 - [x] Task 4: Implement `ModelCardFairnessEngine` and global accessors in `src/music_recommender/model_card.py`.
 - [x] Task 5: Add unit tests for fairness auditing, model card generation, and JSON persistence in `tests/test_model_card.py`.
-- [ ] Task 6: Integrate `ModelCardFairnessEngine` into `RecommenderService` (`src/music_recommender/service.py`) and Prometheus metrics (`src/music_recommender/telemetry.py`).
-- [ ] Task 7: Add service and telemetry integration tests in `tests/test_service.py`.
+- [x] Task 6: Integrate `ModelCardFairnessEngine` into `RecommenderService` (`src/music_recommender/service.py`) and Prometheus metrics (`src/music_recommender/telemetry.py`).
+- [x] Task 7: Add service and telemetry integration tests in `tests/test_service.py`.
 - [ ] Task 8: Implement `/governance/*` endpoints in `api/main.py`.
 - [ ] Task 9: Add API integration tests for `/governance/*` in `tests/test_api.py`.
 - [ ] Task 10: Implement CLI commands `fairness-audit` and `model-card` in `src/music_recommender/cli.py`.
@@ -22,7 +22,7 @@
 | :--- | :---: | :--- |
 | AC-1: ModelCardFairnessEngine computes exposure Gini, long-tail share, catalog coverage, and group disparity | `Passed` | `tests/test_model_card.py` |
 | AC-2: ModelCardFairnessEngine generates structured ModelCard reports with Markdown export and JSON persistence | `Passed` | `tests/test_model_card.py` |
-| AC-3: RecommenderService exposes fairness/model-card methods and Prometheus exports governance metrics | `Pending` | `tests/test_service.py` |
+| AC-3: RecommenderService exposes fairness/model-card methods and Prometheus exports governance metrics | `Passed` | `tests/test_service.py` |
 | AC-4: FastAPI /governance/* endpoints validate payloads, run fairness audits, and generate/serve model cards | `Pending` | `tests/test_api.py` |
 | AC-5: CLI commands fairness-audit and model-card execute cleanly in text/Markdown and --json modes | `Pending` | `tests/test_cli.py` |
 | AC-6: Streamlit dashboard renders Model Card & Fairness tab cleanly without errors | `Pending` | `tests/test_dashboard.py` |
