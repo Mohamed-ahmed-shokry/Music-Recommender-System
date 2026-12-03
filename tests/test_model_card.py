@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from music_recommender.model_card import (
@@ -9,7 +11,10 @@ from music_recommender.model_card import (
     FairnessAuditReport,
     FairnessThresholds,
     ModelCard,
+    ModelCardFairnessEngine,
     compute_gini,
+    get_global_model_card_engine,
+    set_global_model_card_engine,
 )
 
 
@@ -62,3 +67,71 @@ def test_model_card_markdown_export_and_roundtrip() -> None:
     restored = ModelCard.from_dict(card.to_dict())
     assert restored.card_id == "mc-001"
     assert restored.fairness_audit.exposure_gini == pytest.approx(0.35)
+
+
+def test_fairness_audit_compliant_vs_skewed() -> None:
+    engine = ModelCardFairnessEngine()
+    catalog = ["a1", "a2", "a3", "a4"]
+    groups = {"a1": "pop", "a2": "pop", "a3": "jazz", "a4": "jazz"}
+    ranks = {"a1": 1, "a2": 2, "a3": 3, "a4": 4}
+
+    # Balanced recommendations -> COMPLIANT
+    balanced = engine.run_fairness_audit(
+        {"u1": ["a1", "a3"], "u2": ["a2", "a4"]},
+        catalog_item_ids=catalog,
+        item_groups=groups,
+        popularity_ranks=ranks,
+    )
+    assert balanced.status == ComplianceStatus.COMPLIANT
+    assert balanced.exposure_gini == pytest.approx(0.0)
+    assert balanced.catalog_coverage == pytest.approx(1.0)
+    assert balanced.long_tail_share == pytest.approx(0.5)
+    assert balanced.group_disparity == pytest.approx(0.0)
+
+    # Skewed recommendations (only a1 recommended) -> NON_COMPLIANT
+    skewed = engine.run_fairness_audit(
+        {"u1": ["a1", "a1"], "u2": ["a1", "a1"]},
+        catalog_item_ids=catalog,
+        item_groups=groups,
+        popularity_ranks=ranks,
+    )
+    assert skewed.status == ComplianceStatus.NON_COMPLIANT
+    assert skewed.exposure_gini > 0.65
+    assert skewed.long_tail_share == pytest.approx(0.0)
+    assert len(skewed.findings) >= 2
+
+    with pytest.raises(ValueError, match="recommendations_by_user"):
+        engine.run_fairness_audit({})
+
+
+def test_model_card_generation_persistence_and_global_accessor(
+    tmp_path: Path,
+) -> None:
+    engine = ModelCardFairnessEngine()
+    audit = engine.run_fairness_audit(
+        {"u1": ["a1", "a2"], "u2": ["a2", "a3"]},
+        catalog_item_ids=["a1", "a2", "a3"],
+    )
+    card = engine.generate_model_card(
+        model_name="music-hybrid",
+        model_version="0.53.0",
+        training_summary={"num_users": 12, "num_artists": 18},
+        fairness_audit=audit,
+    )
+    assert card.compliance_status == ComplianceStatus.COMPLIANT
+    assert engine.get_latest_card() == card
+    assert engine.get_card(card.card_id) == card
+
+    state_file = tmp_path / "model_card_state.json"
+    engine.save_state(state_file)
+    restored = ModelCardFairnessEngine()
+    restored.load_state(state_file)
+    assert restored.get_status()["cards_generated_total"] == 1
+    assert restored.get_latest_card() is not None
+
+    original = get_global_model_card_engine()
+    try:
+        set_global_model_card_engine(restored)
+        assert get_global_model_card_engine() is restored
+    finally:
+        set_global_model_card_engine(original)
