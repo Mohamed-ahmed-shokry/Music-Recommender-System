@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import json
+import threading
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
+from pathlib import Path
 from typing import Any
 
 
@@ -213,3 +217,296 @@ class ModelCard:
             compliance_status=ComplianceStatus(str(payload["compliance_status"])),
             generated_at=str(payload.get("generated_at", _utc_now_iso())),
         )
+
+
+class ModelCardFairnessEngine:
+    """Thread-safe bias/fairness auditor and compliance model card generator."""
+
+    def __init__(self, thresholds: FairnessThresholds | None = None) -> None:
+        self._lock = threading.RLock()
+        self._thresholds = thresholds or FairnessThresholds()
+        self._audits: list[FairnessAuditReport] = []
+        self._cards: dict[str, ModelCard] = {}
+        self._audits_run_total: int = 0
+        self._cards_generated_total: int = 0
+
+    @property
+    def thresholds(self) -> FairnessThresholds:
+        with self._lock:
+            return self._thresholds
+
+    def run_fairness_audit(
+        self,
+        recommendations_by_user: dict[str, list[str]],
+        *,
+        catalog_item_ids: list[str] | tuple[str, ...] | None = None,
+        item_groups: dict[str, str] | None = None,
+        popularity_ranks: dict[str, int] | None = None,
+        audit_id: str | None = None,
+    ) -> FairnessAuditReport:
+        """Audit exposure Gini, long-tail share, coverage, and group disparity."""
+        if not recommendations_by_user:
+            raise ValueError("recommendations_by_user must not be empty")
+
+        exposure_counts: Counter[str] = Counter()
+        total_exposures = 0
+        for rec_list in recommendations_by_user.values():
+            for item_id in rec_list:
+                exposure_counts[str(item_id)] += 1
+                total_exposures += 1
+
+        if total_exposures == 0:
+            raise ValueError("recommendations_by_user contains no recommended items")
+
+        catalog_set = (
+            {str(i) for i in catalog_item_ids}
+            if catalog_item_ids
+            else set(exposure_counts.keys())
+        )
+        all_exposures = [float(exposure_counts.get(iid, 0)) for iid in catalog_set]
+        exposure_gini = compute_gini(all_exposures)
+        recommended_in_catalog = set(exposure_counts.keys()) & catalog_set
+        catalog_coverage = (
+            len(recommended_in_catalog) / len(catalog_set) if catalog_set else 0.0
+        )
+
+        # Long-tail share: exposures to bottom 50% of catalog by popularity rank
+        if popularity_ranks:
+            ranked_items = sorted(
+                popularity_ranks.items(), key=lambda pair: int(pair[1])
+            )
+            cutoff = max(1, len(ranked_items) // 2)
+            tail_items = {str(iid) for iid, _ in ranked_items[cutoff:]}
+            tail_exposures = sum(
+                cnt for iid, cnt in exposure_counts.items() if iid in tail_items
+            )
+            long_tail_share = tail_exposures / total_exposures
+        else:
+            sorted_counts = sorted(exposure_counts.values())
+            half = max(1, len(sorted_counts) // 2)
+            long_tail_share = sum(sorted_counts[:half]) / total_exposures
+
+        # Group exposure share & disparity
+        group_shares: dict[str, float] = {}
+        group_disparity = 0.0
+        if item_groups:
+            group_counts: Counter[str] = Counter()
+            for iid, cnt in exposure_counts.items():
+                grp = item_groups.get(iid, "other")
+                group_counts[grp] += cnt
+            total_g = sum(group_counts.values())
+            if total_g > 0:
+                group_shares = {g: c / total_g for g, c in sorted(group_counts.items())}
+                if len(group_shares) >= 2:
+                    group_disparity = max(group_shares.values()) - min(
+                        group_shares.values()
+                    )
+
+        with self._lock:
+            th = self._thresholds
+            findings: list[str] = []
+            if exposure_gini > th.max_exposure_gini:
+                findings.append(
+                    f"Exposure Gini {exposure_gini:.3f} exceeds max "
+                    f"{th.max_exposure_gini:.3f}."
+                )
+            if long_tail_share < th.min_long_tail_share:
+                findings.append(
+                    f"Long-tail share {long_tail_share:.3f} below min "
+                    f"{th.min_long_tail_share:.3f}."
+                )
+            if catalog_coverage < th.min_catalog_coverage:
+                findings.append(
+                    f"Catalog coverage {catalog_coverage:.3f} below min "
+                    f"{th.min_catalog_coverage:.3f}."
+                )
+            if group_disparity > th.max_group_disparity:
+                findings.append(
+                    f"Group disparity {group_disparity:.3f} exceeds max "
+                    f"{th.max_group_disparity:.3f}."
+                )
+
+            if not findings:
+                status = ComplianceStatus.COMPLIANT
+            elif len(findings) == 1:
+                status = ComplianceStatus.WARNING
+            else:
+                status = ComplianceStatus.NON_COMPLIANT
+
+            self._audits_run_total += 1
+            resolved_id = audit_id or f"audit-{self._audits_run_total:04d}"
+            report = FairnessAuditReport(
+                audit_id=resolved_id,
+                exposure_gini=exposure_gini,
+                long_tail_share=long_tail_share,
+                catalog_coverage=catalog_coverage,
+                group_disparity=group_disparity,
+                group_exposure_shares=group_shares,
+                status=status,
+                findings=tuple(findings),
+            )
+            self._audits.append(report)
+            return report
+
+    def generate_model_card(
+        self,
+        model_name: str = "hybrid-als-music-recommender",
+        model_version: str = "0.53.0",
+        *,
+        intended_use: str = (
+            "Personalized, session-aware, and cold-start music artist recommendations."
+        ),
+        training_summary: dict[str, Any] | None = None,
+        fairness_audit: FairnessAuditReport | None = None,
+        limitations: list[str] | tuple[str, ...] | None = None,
+        governance_checks: dict[str, bool] | None = None,
+        card_id: str | None = None,
+    ) -> ModelCard:
+        """Synthesize a structured compliance model card with Markdown export."""
+        with self._lock:
+            audit = fairness_audit or (
+                self._audits[-1]
+                if self._audits
+                else FairnessAuditReport(
+                    audit_id="audit-default",
+                    exposure_gini=0.0,
+                    long_tail_share=1.0,
+                    catalog_coverage=1.0,
+                    group_disparity=0.0,
+                    group_exposure_shares={},
+                    status=ComplianceStatus.COMPLIANT,
+                )
+            )
+            checks = (
+                dict(governance_checks)
+                if governance_checks is not None
+                else {
+                    "fairness_audit_passed": audit.status == ComplianceStatus.COMPLIANT,
+                    "consent_ledger_active": True,
+                    "drift_monitoring_enabled": True,
+                }
+            )
+            all_checks_ok = all(checks.values())
+            if audit.status == ComplianceStatus.NON_COMPLIANT or not all_checks_ok:
+                compliance = (
+                    ComplianceStatus.NON_COMPLIANT
+                    if audit.status == ComplianceStatus.NON_COMPLIANT
+                    else ComplianceStatus.WARNING
+                )
+            else:
+                compliance = audit.status
+
+            self._cards_generated_total += 1
+            resolved_card_id = card_id or f"mc-{self._cards_generated_total:04d}"
+            default_limits = (
+                "Cold-start items with zero interactions rely on metadata transfer.",
+                "Exposure balance depends on catalog freshness and popularity penalty.",
+            )
+            card = ModelCard(
+                card_id=resolved_card_id,
+                model_name=model_name,
+                model_version=model_version,
+                intended_use=intended_use,
+                training_summary=dict(training_summary or {}),
+                fairness_audit=audit,
+                limitations=tuple(limitations) if limitations else default_limits,
+                governance_checks=checks,
+                compliance_status=compliance,
+            )
+            self._cards[card.card_id] = card
+            return card
+
+    def get_card(self, card_id: str) -> ModelCard | None:
+        with self._lock:
+            return self._cards.get(card_id)
+
+    def get_latest_card(self) -> ModelCard | None:
+        with self._lock:
+            if not self._cards:
+                return None
+            return list(self._cards.values())[-1]
+
+    def list_cards(self) -> list[ModelCard]:
+        with self._lock:
+            return list(self._cards.values())
+
+    def get_status(self) -> dict[str, Any]:
+        with self._lock:
+            latest_audit = self._audits[-1] if self._audits else None
+            latest_card = list(self._cards.values())[-1] if self._cards else None
+            return {
+                "audits_run_total": self._audits_run_total,
+                "cards_generated_total": self._cards_generated_total,
+                "latest_exposure_gini": (
+                    round(latest_audit.exposure_gini, 6) if latest_audit else 0.0
+                ),
+                "latest_compliance_status": (
+                    latest_card.compliance_status.value
+                    if latest_card
+                    else (
+                        latest_audit.status.value
+                        if latest_audit
+                        else ComplianceStatus.COMPLIANT.value
+                    )
+                ),
+                "thresholds": self._thresholds.to_dict(),
+                "recent_card_ids": list(self._cards.keys())[-10:],
+            }
+
+    def export_state(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "thresholds": self._thresholds.to_dict(),
+                "audits": [a.to_dict() for a in self._audits],
+                "cards": [c.to_dict() for c in self._cards.values()],
+                "audits_run_total": self._audits_run_total,
+                "cards_generated_total": self._cards_generated_total,
+            }
+
+    def import_state(self, state: dict[str, Any]) -> None:
+        with self._lock:
+            if "thresholds" in state:
+                self._thresholds = FairnessThresholds.from_dict(state["thresholds"])
+            if "audits" in state:
+                self._audits = [
+                    FairnessAuditReport.from_dict(a) for a in state["audits"]
+                ]
+            if "cards" in state:
+                self._cards = {
+                    c.card_id: c
+                    for c in (ModelCard.from_dict(item) for item in state["cards"])
+                }
+            self._audits_run_total = int(
+                state.get("audits_run_total", len(self._audits))
+            )
+            self._cards_generated_total = int(
+                state.get("cards_generated_total", len(self._cards))
+            )
+
+    def save_state(self, path: str | Path) -> Path:
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(self.export_state(), indent=2), encoding="utf-8")
+        return target
+
+    def load_state(self, path: str | Path) -> None:
+        source = Path(path)
+        self.import_state(json.loads(source.read_text(encoding="utf-8")))
+
+
+_GLOBAL_MODEL_CARD_ENGINE: ModelCardFairnessEngine | None = None
+_GLOBAL_LOCK = threading.Lock()
+
+
+def get_global_model_card_engine() -> ModelCardFairnessEngine:
+    global _GLOBAL_MODEL_CARD_ENGINE
+    with _GLOBAL_LOCK:
+        if _GLOBAL_MODEL_CARD_ENGINE is None:
+            _GLOBAL_MODEL_CARD_ENGINE = ModelCardFairnessEngine()
+        return _GLOBAL_MODEL_CARD_ENGINE
+
+
+def set_global_model_card_engine(engine: ModelCardFairnessEngine | None) -> None:
+    global _GLOBAL_MODEL_CARD_ENGINE
+    with _GLOBAL_LOCK:
+        _GLOBAL_MODEL_CARD_ENGINE = engine
