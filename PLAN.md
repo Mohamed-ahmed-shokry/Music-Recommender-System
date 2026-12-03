@@ -3,7 +3,24 @@
 This plan tracks completed phases, the current phase, and next steps.
 It is updated incrementally as phases land.
 
-## Current milestone (0.52.0) — ready for review (branch `phase/197-cost-attribution-capacity`, PR #52)
+## Current milestone (0.53.0) — in progress (branch `phase/199-model-card-fairness`)
+
+Automated Model Card Generation, Bias & Fairness Auditing, and Compliance Export.
+The 0.52.0 release delivered multi-tenant cost attribution, serving SLO budgeting, and capacity forecasting.
+This milestone equips the platform with automated bias/fairness auditing and structured compliance model card export:
+a Model Card & Fairness Engine (`ModelCardFairnessEngine`, `ComplianceStatus`, `FairnessThresholds`, `FairnessAuditReport`, `ModelCard`) computing exposure Gini, long-tail share, catalog coverage, and group disparity, generating Markdown/JSON model cards with JSON persistence;
+integration with `RecommenderService`, Prometheus telemetry, FastAPI `/governance/*` routes, operator CLI (`fairness-audit`, `model-card`), and Streamlit dashboard (`Model Card & Fairness`).
+
+- Phase 199 — Popularity/exposure fairness auditor & bias metrics engine (`model_card.py`, in progress).
+- Phase 200 — Automated Markdown/JSON model card exporter, API/CLI/dashboard integration, and CI release (pending).
+
+## Next milestone (0.54.0) — planned
+
+Multi-Modal Audio/Lyrics Semantic Vector Index & Hybrid ANN Recall Evaluator.
+- Phase 201 — Multi-modal vector index fusion & recall@K benchmark harness.
+- Phase 202 — Hybrid ANN retrieval diagnostics, API/CLI/dashboard integration, and CI release.
+
+## Previous milestone (0.52.0) — ready for review (branch `phase/197-cost-attribution-capacity`, PR #52)
 
 Multi-Tenant Cost Attribution, Serving SLO Budgeting, and Capacity Forecasting.
 The 0.51.0 release delivered real-time listening session mood trajectory modeling and adaptive playlist sequencing.
@@ -13,12 +30,6 @@ integration with `RecommenderService`, Prometheus telemetry, FastAPI `/cost/*` r
 
 - Phase 197 — Per-tenant serving cost attribution & unit-economics ledger (`cost_attribution.py`, completed).
 - Phase 198 — Capacity forecasting, API/CLI/dashboard integration, and CI release (completed).
-
-## Next milestone (0.53.0) — planned
-
-Automated Model Card Generation, Bias & Fairness Auditing, and Compliance Export.
-- Phase 199 — Popularity/exposure fairness auditor & bias metrics engine.
-- Phase 200 — Automated Markdown/JSON model card exporter, API/CLI/dashboard integration, and CI release.
 
 ## Previous milestone (0.51.0) — shipped (branch `phase/195-session-mood-trajectory`, PR #51)
 
