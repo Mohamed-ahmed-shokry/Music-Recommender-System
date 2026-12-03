@@ -148,6 +148,10 @@ from music_recommender.feature_drift import (
     get_global_drift_monitor,
 )
 from music_recommender.ltr import rank_tracks_with_ltr, rank_with_ltr
+from music_recommender.model_card import (
+    ModelCardFairnessEngine,
+    get_global_model_card_engine,
+)
 from music_recommender.mood_trajectory import (
     MoodPoint,
     MoodTrajectoryEngine,
@@ -253,6 +257,7 @@ class RecommenderService:
         transfer_engine: ColdStartTransferEngine | None = None,
         trajectory_engine: MoodTrajectoryEngine | None = None,
         cost_engine: CostAttributionEngine | None = None,
+        model_card_engine: ModelCardFairnessEngine | None = None,
     ) -> None:
         self.artifact = artifact
         self.cold_start_policy = cold_start_policy
@@ -650,6 +655,10 @@ class RecommenderService:
             self.cost_engine = cost_engine
         else:
             self.cost_engine = get_global_cost_engine()
+        if model_card_engine is not None:
+            self.model_card_engine = model_card_engine
+        else:
+            self.model_card_engine = get_global_model_card_engine()
 
     def _register_default_remediation_handlers(self) -> None:
         """Register built-in self-healing remediation handlers and fallback rules."""
@@ -2069,6 +2078,69 @@ class RecommenderService:
             replica_capacity_rps=replica_capacity_rps,
             current_replicas=current_replicas,
             target_utilization=target_utilization,
+        ).to_dict()
+
+    def get_model_card_status(self) -> dict[str, Any]:
+        """Return fairness auditing and compliance model card telemetry."""
+        return self.model_card_engine.get_status()
+
+    def run_fairness_audit(
+        self,
+        recommendations_by_user: dict[str, list[str]] | None = None,
+        *,
+        sample_users: int = 5,
+        top_k: int = 5,
+    ) -> dict[str, Any]:
+        """Run a popularity/exposure fairness audit on provided or sampled recs."""
+        catalog_ids = [
+            str(aid) for aid in self.artifact.mappings.get("artist_id_to_index", {})
+        ]
+        metadata = self.artifact.content_artifacts.metadata
+        item_groups: dict[str, str] = {}
+        if metadata is not None and hasattr(metadata, "to_dict"):
+            for row in metadata.to_dict("records"):
+                aid = str(row.get("artist_id", ""))
+                genres = _split_catalog_terms(row.get("genres", ""))
+                if aid and genres:
+                    item_groups[aid] = genres[0].lower()
+
+        if recommendations_by_user is None:
+            recs: dict[str, list[str]] = {}
+            user_ids = list(self.artifact.mappings.get("user_id_to_index", {}).keys())[
+                : max(1, sample_users)
+            ]
+            for uid in user_ids:
+                res = self.recommend_user(user_id=str(uid), top_k=top_k)
+                recs[str(uid)] = [
+                    str(item["artist_id"]) for item in res.get("recommendations", [])
+                ]
+        else:
+            recs = recommendations_by_user
+
+        return self.model_card_engine.run_fairness_audit(
+            recs,
+            catalog_item_ids=catalog_ids or None,
+            item_groups=item_groups or None,
+        ).to_dict()
+
+    def generate_model_card(
+        self,
+        model_name: str = "hybrid-als-music-recommender",
+        model_version: str = "0.53.0",
+    ) -> dict[str, Any]:
+        """Generate a compliance model card populated with service health metadata."""
+        health = self.health()
+        training_summary = {
+            "artifact_version": health.get("artifact_version"),
+            "num_users": health.get("num_users"),
+            "num_artists": health.get("num_artists"),
+            "num_interactions": health.get("num_interactions"),
+            "content_features": health.get("content_features"),
+        }
+        return self.model_card_engine.generate_model_card(
+            model_name=model_name,
+            model_version=model_version,
+            training_summary=training_summary,
         ).to_dict()
 
     def record_request(
