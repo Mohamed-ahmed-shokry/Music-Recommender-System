@@ -21,6 +21,7 @@ class FakeDashboardService:
     def __init__(self) -> None:
         from music_recommender.canary import ShadowCanaryRouter
         from music_recommender.cold_start_transfer import ColdStartTransferEngine
+        from music_recommender.cost_attribution import CostAttributionEngine
         from music_recommender.explainability import ExplainabilityEngine
         from music_recommender.feature_drift import (
             DriftMonitorConfig,
@@ -49,6 +50,7 @@ class FakeDashboardService:
         self.postmortem_engine = PostmortemEngine()
         self.transfer_engine = ColdStartTransferEngine()
         self.trajectory_engine = MoodTrajectoryEngine()
+        self.cost_engine = CostAttributionEngine()
         self.context_features: tuple[str, ...] = (
             "log_plays",
             "log_unique_artists",
@@ -504,6 +506,9 @@ class FakeDashboardService:
     def get_mood_trajectory_status(self) -> dict[str, Any]:
         return self.trajectory_engine.get_status()
 
+    def get_cost_attribution_status(self) -> dict[str, Any]:
+        return self.cost_engine.get_status()
+
     def browse_artists(
         self,
         *,
@@ -889,6 +894,7 @@ def test_dashboard_renders_all_product_workflows() -> None:
         "Postmortems & SLA",
         "Cold-Start Onboarding",
         "Mood Trajectory",
+        "Cost & Capacity",
     ]
     assert [metric.label for metric in app.metric] == [
         "Listeners",
@@ -934,6 +940,10 @@ def test_dashboard_renders_all_product_workflows() -> None:
         "Playlists Sequenced",
         "Mean Smoothness",
         "Mean Arc Adherence",
+        "Tracked Tenants",
+        "Total Cost (USD)",
+        "Over-Budget Tenants",
+        "Total Requests",
     ]
 
 
@@ -1595,6 +1605,7 @@ def test_dashboard_entrypoint_renders_with_valid_artifact(
         "Postmortems & SLA",
         "Cold-Start Onboarding",
         "Mood Trajectory",
+        "Cost & Capacity",
     ]
 
 
@@ -2370,3 +2381,22 @@ def test_dashboard_trajectory_tab_rendering() -> None:
         for s in app.subheader
     )
     assert any("Mood Trajectory" in str(tab.label) for tab in app.tabs)
+
+
+def test_dashboard_cost_tab_rendering() -> None:
+    service = FakeDashboardService()
+    service.cost_engine.record_usage(
+        "tenant_dash", requests=10000, training_minutes=2.0
+    )
+
+    app = AppTest.from_function(
+        dashboard_script,
+        args=(service,),
+        default_timeout=10,
+    ).run()
+
+    assert not app.exception
+    assert any(
+        "Multi-Tenant Cost Attribution & Capacity" in s.value for s in app.subheader
+    )
+    assert any("Cost & Capacity" in str(tab.label) for tab in app.tabs)

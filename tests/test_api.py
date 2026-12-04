@@ -4072,3 +4072,73 @@ def test_trajectory_api_endpoints() -> None:
         assert res_status.json()["playlists_sequenced_total"] == 1
     finally:
         api_main.service = original_service
+
+
+def test_cost_attribution_api_endpoints() -> None:
+    from music_recommender.cost_attribution import (
+        CostAttributionEngine,
+        set_global_cost_engine,
+    )
+
+    original_service = api_main.service
+    engine = CostAttributionEngine()
+    set_global_cost_engine(engine)
+    api_main.service = None
+    try:
+        client = TestClient(api_main.app)
+
+        # 1. Record tenant usage
+        res_use = client.post(
+            "/cost/usage",
+            json={
+                "tenant_id": "acme-api",
+                "requests": 20000,
+                "cpu_seconds": 100.0,
+                "storage_gb": 4.0,
+                "egress_gb": 1.5,
+                "training_minutes": 3.0,
+            },
+        )
+        assert res_use.status_code == 200
+        assert res_use.json()["requests_count"] == 20000
+        assert res_use.json()["total_cost_usd"] > 0.0
+
+        # 2. Extra field rejected (422) & negative requests rejected (422)
+        assert (
+            client.post(
+                "/cost/usage",
+                json={"tenant_id": "acme-api", "unexpected": True},
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                "/cost/usage",
+                json={"tenant_id": "acme-api", "requests": -1},
+            ).status_code
+            == 422
+        )
+
+        # 3. Get tenant cost summary & status
+        res_tenant = client.get("/cost/tenants/acme-api")
+        assert res_tenant.status_code == 200
+        assert res_tenant.json()["tenant_id"] == "acme-api"
+
+        res_status = client.get("/cost/status")
+        assert res_status.status_code == 200
+        assert res_status.json()["tenants_tracked"] == 1
+
+        # 4. Capacity forecast
+        res_fc = client.post(
+            "/cost/forecast",
+            json={
+                "daily_request_samples": [50000, 60000, 70000],
+                "horizon_days": 30,
+                "current_replicas": 2,
+            },
+        )
+        assert res_fc.status_code == 200
+        assert res_fc.json()["projected_daily_requests"] > 70000.0
+        assert res_fc.json()["recommended_replicas"] >= 1
+    finally:
+        api_main.service = original_service

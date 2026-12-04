@@ -134,6 +134,10 @@ from music_recommender.content import (
 from music_recommender.content import (
     listened_artist_ids as content_listened_artist_ids,
 )
+from music_recommender.cost_attribution import (
+    CostAttributionEngine,
+    get_global_cost_engine,
+)
 from music_recommender.data import load_interactions
 from music_recommender.explainability import (
     ExplainabilityEngine,
@@ -248,6 +252,7 @@ class RecommenderService:
         postmortem_engine: PostmortemEngine | None = None,
         transfer_engine: ColdStartTransferEngine | None = None,
         trajectory_engine: MoodTrajectoryEngine | None = None,
+        cost_engine: CostAttributionEngine | None = None,
     ) -> None:
         self.artifact = artifact
         self.cold_start_policy = cold_start_policy
@@ -641,6 +646,10 @@ class RecommenderService:
             self.trajectory_engine = trajectory_engine
         else:
             self.trajectory_engine = get_global_trajectory_engine()
+        if cost_engine is not None:
+            self.cost_engine = cost_engine
+        else:
+            self.cost_engine = get_global_cost_engine()
 
     def _register_default_remediation_handlers(self) -> None:
         """Register built-in self-healing remediation handlers and fallback rules."""
@@ -2011,6 +2020,56 @@ class RecommenderService:
         """Retrieve a previously sequenced session playlist if present."""
         playlist = self.trajectory_engine.get_session_playlist(session_id)
         return playlist.to_dict() if playlist is not None else None
+
+    def get_cost_attribution_status(self) -> dict[str, Any]:
+        """Return multi-tenant cost attribution and budget telemetry."""
+        return self.cost_engine.get_status()
+
+    def record_tenant_usage(
+        self,
+        tenant_id: str,
+        *,
+        requests: int = 0,
+        cpu_seconds: float = 0.0,
+        storage_gb: float = 0.0,
+        egress_gb: float = 0.0,
+        training_minutes: float = 0.0,
+    ) -> dict[str, Any]:
+        """Record billable resource usage for a tenant."""
+        return self.cost_engine.record_usage(
+            tenant_id,
+            requests=requests,
+            cpu_seconds=cpu_seconds,
+            storage_gb=storage_gb,
+            egress_gb=egress_gb,
+            training_minutes=training_minutes,
+        ).to_dict()
+
+    def get_tenant_cost_summary(self, tenant_id: str) -> dict[str, Any]:
+        """Return attributed USD cost summary for a tenant."""
+        return self.cost_engine.get_tenant_summary(tenant_id).to_dict()
+
+    def forecast_serving_capacity(
+        self,
+        *,
+        daily_request_samples: Sequence[float] | None = None,
+        horizon_days: int = 30,
+        replica_capacity_rps: float = 50.0,
+        current_replicas: int = 2,
+        target_utilization: float = 0.7,
+    ) -> dict[str, Any]:
+        """Project future serving demand, replica sizing, and monthly cost."""
+        return self.cost_engine.forecast_capacity(
+            daily_request_samples=(
+                list(daily_request_samples)
+                if daily_request_samples is not None
+                else None
+            ),
+            horizon_days=horizon_days,
+            replica_capacity_rps=replica_capacity_rps,
+            current_replicas=current_replicas,
+            target_utilization=target_utilization,
+        ).to_dict()
 
     def record_request(
         self,

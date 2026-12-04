@@ -3112,3 +3112,108 @@ def get_trajectory_session_endpoint(session_id: str) -> dict[str, Any]:
             status_code=404, detail=f"Session '{session_id}' not found."
         )
     return playlist
+
+
+class RecordUsageRequest(BaseModel):
+    """Payload for recording billable multi-tenant serving resource usage."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tenant_id: str = Field(..., min_length=1)
+    requests: int = Field(default=0, ge=0)
+    cpu_seconds: float = Field(default=0.0, ge=0.0)
+    storage_gb: float = Field(default=0.0, ge=0.0)
+    egress_gb: float = Field(default=0.0, ge=0.0)
+    training_minutes: float = Field(default=0.0, ge=0.0)
+
+
+class CapacityForecastRequest(BaseModel):
+    """Payload for projecting future serving capacity and monthly spend."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    daily_request_samples: list[float] | None = None
+    horizon_days: int = Field(default=30, ge=1, le=365)
+    replica_capacity_rps: float = Field(default=50.0, gt=0.0)
+    current_replicas: int = Field(default=2, ge=1)
+    target_utilization: float = Field(default=0.7, gt=0.0, le=1.0)
+
+
+@app.get("/cost/status")
+def get_cost_status_endpoint() -> dict[str, Any]:
+    """Return multi-tenant cost attribution and budget status."""
+    if service is not None:
+        return service.get_cost_attribution_status()
+    from music_recommender.cost_attribution import get_global_cost_engine
+
+    return get_global_cost_engine().get_status()
+
+
+@app.post("/cost/usage")
+def record_cost_usage_endpoint(payload: RecordUsageRequest) -> dict[str, Any]:
+    """Record billable resource usage for a tenant and return updated summary."""
+    try:
+        if service is not None:
+            return service.record_tenant_usage(
+                payload.tenant_id,
+                requests=payload.requests,
+                cpu_seconds=payload.cpu_seconds,
+                storage_gb=payload.storage_gb,
+                egress_gb=payload.egress_gb,
+                training_minutes=payload.training_minutes,
+            )
+        from music_recommender.cost_attribution import get_global_cost_engine
+
+        return (
+            get_global_cost_engine()
+            .record_usage(
+                payload.tenant_id,
+                requests=payload.requests,
+                cpu_seconds=payload.cpu_seconds,
+                storage_gb=payload.storage_gb,
+                egress_gb=payload.egress_gb,
+                training_minutes=payload.training_minutes,
+            )
+            .to_dict()
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get("/cost/tenants/{tenant_id}")
+def get_tenant_cost_endpoint(tenant_id: str) -> dict[str, Any]:
+    """Return attributed USD cost summary for a specific tenant."""
+    if service is not None:
+        return service.get_tenant_cost_summary(tenant_id)
+    from music_recommender.cost_attribution import get_global_cost_engine
+
+    return get_global_cost_engine().get_tenant_summary(tenant_id).to_dict()
+
+
+@app.post("/cost/forecast")
+def forecast_capacity_endpoint(payload: CapacityForecastRequest) -> dict[str, Any]:
+    """Project serving demand, recommended replicas, headroom, and monthly cost."""
+    try:
+        if service is not None:
+            return service.forecast_serving_capacity(
+                daily_request_samples=payload.daily_request_samples,
+                horizon_days=payload.horizon_days,
+                replica_capacity_rps=payload.replica_capacity_rps,
+                current_replicas=payload.current_replicas,
+                target_utilization=payload.target_utilization,
+            )
+        from music_recommender.cost_attribution import get_global_cost_engine
+
+        return (
+            get_global_cost_engine()
+            .forecast_capacity(
+                daily_request_samples=payload.daily_request_samples,
+                horizon_days=payload.horizon_days,
+                replica_capacity_rps=payload.replica_capacity_rps,
+                current_replicas=payload.current_replicas,
+                target_utilization=payload.target_utilization,
+            )
+            .to_dict()
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error

@@ -1,3 +1,34 @@
+# Milestone 0.52.0 Roadmap — Phase 197 & 198
+
+## Phase 197 & 198: Multi-Tenant Cost Attribution, Serving SLO Budgeting, and Capacity Forecasting (0.52.0)
+
+### 1. Objective
+Equip the recommendation platform with multi-tenant FinOps cost attribution, per-tenant budget guardrails, and serving capacity forecasting:
+1. A **Cost Attribution & Capacity Engine** (`CostAttributionEngine`, `ResourceCategory`, `CostRateCard`, `TenantBudgetPolicy`, `TenantCostSummary`, `CapacityForecast`) attributing inference, compute, storage, egress, and training costs per tenant and forecasting replica capacity and monthly spend via linear trend extrapolation.
+2. **Auditability & Persistence** tracking per-tenant USD spend, budget utilization/breaches, and JSON state snapshot persistence.
+3. Integration with `RecommenderService`, Prometheus telemetry (`telemetry.py`), FastAPI `/cost/*` routes, operator CLI (`cost-status`, `capacity-forecast`), and Streamlit dashboard (`Cost & Capacity`), releasing Milestone 0.52.0 with 100% green CI.
+
+### 2. Scope
+1. **Cost & Capacity Engine (`src/music_recommender/cost_attribution.py`)**: `ResourceCategory`, `CostRateCard`, `TenantBudgetPolicy`, `TenantCostSummary`, `CapacityForecast`, `CostAttributionEngine`.
+2. **Service & Telemetry (`src/music_recommender/service.py`, `telemetry.py`)**: Wire `self.cost_engine` and export `music_recommender_cost_attributed_usd_total`, `music_recommender_cost_tenants_tracked`, `music_recommender_cost_tenants_over_budget`.
+3. **FastAPI Endpoints (`api/main.py`)**: `GET /cost/status`, `POST /cost/usage`, `GET /cost/tenants/{tenant_id}`, `POST /cost/forecast`.
+4. **CLI & Dashboard (`cli.py`, `dashboard.py`)**: `cost-status`, `capacity-forecast`, and `"Cost & Capacity"` Streamlit tab.
+5. **Tests, Docs & Release 0.52.0**: Tests across `tests/test_cost_attribution.py`, `tests/test_service.py`, `tests/test_api.py`, `tests/test_cli.py`, `tests/test_dashboard.py`, plus `README.md`, `CHANGELOG.md`, `PLAN.md`, `docs/PROGRESS.md`, and `pyproject.toml` (`0.52.0`).
+
+### 3. Acceptance Criteria
+- [ ] AC-1: `CostAttributionEngine` attributes per-tenant resource usage using `CostRateCard` and flags budget threshold/overage status.
+- [ ] AC-2: `CostAttributionEngine` forecasts serving capacity (replicas, headroom, monthly cost) via linear trend extrapolation and supports JSON state persistence.
+- [ ] AC-3: `RecommenderService` exposes cost/capacity methods and Prometheus exports cost attribution metrics.
+- [ ] AC-4: FastAPI `/cost/*` endpoints validate payloads, record usage, inspect tenant spend, and run capacity forecasts.
+- [ ] AC-5: CLI commands `cost-status` and `capacity-forecast` execute cleanly in text and `--json` modes.
+- [ ] AC-6: Streamlit dashboard renders the `"Cost & Capacity"` tab cleanly without errors.
+- [ ] AC-7: All local CI-parity checks and remote CI workflow runs pass 100%.
+
+### 4. Exclusions
+- Live cloud billing API polling (AWS Cost Explorer / GCP Billing) is deferred; cost attribution and capacity forecasting run deterministically in-process against configurable rate cards.
+
+---
+
 # Milestone 0.51.0 Roadmap — Phase 195 & 196
 
 ## Phase 195 & 196: Real-Time Listening Session Mood Trajectory & Adaptive Playlist Sequencing (0.51.0)

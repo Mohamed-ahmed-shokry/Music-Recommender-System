@@ -4989,3 +4989,63 @@ def test_trajectory_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     status = json.loads(res_status_json.output)
     assert status["active_sessions"] == 2
     assert status["playlists_sequenced_total"] == 2
+
+
+def test_cost_and_capacity_cli(monkeypatch: pytest.MonkeyPatch) -> None:
+    from typer.testing import CliRunner
+
+    from music_recommender.cost_attribution import (
+        CostAttributionEngine,
+        set_global_cost_engine,
+    )
+
+    engine = CostAttributionEngine()
+    engine.record_usage("tenant_cli", requests=50000, training_minutes=4.0)
+    set_global_cost_engine(engine)
+    monkeypatch.setattr(
+        cli.RecommenderService,
+        "from_artifacts",
+        staticmethod(
+            lambda *args, **kwargs: (_ for _ in ()).throw(FileNotFoundError())
+        ),
+    )
+
+    runner = CliRunner()
+
+    # 1. cost-status text & --json
+    res_status = runner.invoke(cli.app, ["cost-status"])
+    assert res_status.exit_code == 0
+    assert "Multi-Tenant Cost Attribution Status" in res_status.output
+
+    res_status_json = runner.invoke(cli.app, ["cost-status", "--json"])
+    assert res_status_json.exit_code == 0
+    status = json.loads(res_status_json.output)
+    assert status["tenants_tracked"] == 1
+    assert status["total_requests"] == 50000
+
+    # 2. capacity-forecast text, --json, and invalid samples
+    res_fc_json = runner.invoke(
+        cli.app,
+        [
+            "capacity-forecast",
+            "--samples",
+            "100000,120000,140000",
+            "--horizon-days",
+            "30",
+            "--current-replicas",
+            "2",
+            "--json",
+        ],
+    )
+    assert res_fc_json.exit_code == 0
+    fc_data = json.loads(res_fc_json.output)
+    assert fc_data["projected_daily_requests"] == pytest.approx(740000.0)
+
+    res_fc_text = runner.invoke(
+        cli.app, ["capacity-forecast", "--samples", "50000,60000"]
+    )
+    assert res_fc_text.exit_code == 0
+    assert "Capacity Forecast (30d Horizon)" in res_fc_text.output
+
+    res_bad = runner.invoke(cli.app, ["capacity-forecast", "--samples", "not_a_number"])
+    assert res_bad.exit_code == 1

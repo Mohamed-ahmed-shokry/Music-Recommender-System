@@ -2959,3 +2959,36 @@ def test_service_mood_trajectory_and_telemetry_integration(tmp_path: Path) -> No
     assert "music_recommender_trajectory_playlists_sequenced_total 1" in prom_text
     assert "music_recommender_trajectory_active_sessions 1" in prom_text
     assert "music_recommender_trajectory_mean_smoothness" in prom_text
+
+
+def test_service_cost_attribution_and_telemetry_integration(tmp_path: Path) -> None:
+    from music_recommender.cost_attribution import CostAttributionEngine
+    from music_recommender.telemetry import export_prometheus_metrics
+
+    service = create_service(tmp_path)
+    service.cost_engine = CostAttributionEngine()
+
+    summary = service.record_tenant_usage(
+        "tenant_svc",
+        requests=10000,
+        cpu_seconds=50.0,
+        training_minutes=2.0,
+    )
+    assert summary["tenant_id"] == "tenant_svc"
+    assert summary["total_cost_usd"] > 0.0
+    assert service.get_tenant_cost_summary("tenant_svc")["requests_count"] == 10000
+
+    fc = service.forecast_serving_capacity(
+        daily_request_samples=[10000, 12000, 14000],
+        horizon_days=14,
+    )
+    assert fc["projected_daily_requests"] > 14000.0
+    assert fc["recommended_replicas"] >= 1
+
+    status = service.get_cost_attribution_status()
+    assert status["tenants_tracked"] == 1
+
+    prom_text = export_prometheus_metrics(service)
+    assert "music_recommender_cost_attributed_usd_total" in prom_text
+    assert "music_recommender_cost_tenants_tracked 1" in prom_text
+    assert "music_recommender_cost_tenants_over_budget 0" in prom_text
