@@ -5049,3 +5049,56 @@ def test_cost_and_capacity_cli(monkeypatch: pytest.MonkeyPatch) -> None:
 
     res_bad = runner.invoke(cli.app, ["capacity-forecast", "--samples", "not_a_number"])
     assert res_bad.exit_code == 1
+
+
+def test_fairness_and_model_card_cli(monkeypatch: pytest.MonkeyPatch) -> None:
+    from typer.testing import CliRunner
+
+    from music_recommender.model_card import (
+        ModelCardFairnessEngine,
+        set_global_model_card_engine,
+    )
+
+    engine = ModelCardFairnessEngine()
+    set_global_model_card_engine(engine)
+    monkeypatch.setattr(
+        cli.RecommenderService,
+        "from_artifacts",
+        staticmethod(
+            lambda *args, **kwargs: (_ for _ in ()).throw(FileNotFoundError())
+        ),
+    )
+
+    runner = CliRunner()
+
+    # 1. fairness-audit text & --json
+    res_audit_text = runner.invoke(cli.app, ["fairness-audit"])
+    assert res_audit_text.exit_code == 0
+    assert "Bias & Fairness Audit Report" in res_audit_text.output
+
+    res_audit_json = runner.invoke(cli.app, ["fairness-audit", "--json"])
+    assert res_audit_json.exit_code == 0
+    audit_data = json.loads(res_audit_json.output)
+    assert audit_data["status"] == "compliant"
+
+    # 2. model-card Markdown & --json
+    res_md = runner.invoke(
+        cli.app, ["model-card", "--model-name", "cli-als", "--model-version", "0.53.0"]
+    )
+    assert res_md.exit_code == 0
+    assert "# Model Card: cli-als (v0.53.0)" in res_md.output
+
+    res_card_json = runner.invoke(
+        cli.app,
+        [
+            "model-card",
+            "--model-name",
+            "cli-als",
+            "--model-version",
+            "0.53.0",
+            "--json",
+        ],
+    )
+    assert res_card_json.exit_code == 0
+    card_data = json.loads(res_card_json.output)
+    assert card_data["model_version"] == "0.53.0"

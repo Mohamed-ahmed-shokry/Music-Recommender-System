@@ -5,6 +5,20 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.53.0] - 2026-12-04
+
+### Added
+
+- **Bias & Fairness Auditing Engine (Phase 199):**
+  - Implemented `ModelCardFairnessEngine` in `src/music_recommender/model_card.py` with `ComplianceStatus`, `FairnessThresholds`, `FairnessAuditReport`, `ModelCard`, and `compute_gini()`.
+  - Added exposure Gini, long-tail exposure share, catalog coverage, and group disparity auditing with configurable compliance thresholds and JSON state snapshot persistence.
+
+- **Automated Model Card Compliance Export, Telemetry & Operator Controls (Phase 200):**
+  - Added structured Markdown/JSON compliance model card generation (`generate_model_card()`, `ModelCard.to_markdown()`).
+  - Integrated `ModelCardFairnessEngine` into `RecommenderService` and Prometheus exposition (`music_recommender_fairness_audits_total`, `music_recommender_fairness_exposure_gini`, `music_recommender_model_cards_generated_total`).
+  - Added FastAPI routes `GET /governance/status`, `POST /governance/fairness/audit`, `POST /governance/model-card`, and `GET /governance/model-card/latest`.
+  - Added operator CLI commands `music-recommender fairness-audit` and `music-recommender model-card`, plus the `"Model Card & Fairness"` Streamlit dashboard tab.
+
 ## [0.52.0] - 2026-12-02
 
 ### Added

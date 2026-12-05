@@ -3217,3 +3217,103 @@ def forecast_capacity_endpoint(payload: CapacityForecastRequest) -> dict[str, An
         )
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+class FairnessAuditRequest(BaseModel):
+    """Payload for executing a popularity/exposure fairness audit."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    recommendations_by_user: dict[str, list[str]] | None = None
+    catalog_item_ids: list[str] | None = None
+    item_groups: dict[str, str] | None = None
+    sample_users: int = Field(default=5, ge=1, le=50)
+    top_k: int = Field(default=5, ge=1, le=50)
+
+
+class ModelCardRequest(BaseModel):
+    """Payload for generating a compliance model card."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    model_name: str = Field(default="hybrid-als-music-recommender", min_length=1)
+    model_version: str = Field(default="0.53.0", min_length=1)
+
+
+@app.get("/governance/status")
+def get_governance_status_endpoint() -> dict[str, Any]:
+    """Return fairness auditing and model card compliance telemetry."""
+    if service is not None:
+        return service.get_model_card_status()
+    from music_recommender.model_card import get_global_model_card_engine
+
+    return get_global_model_card_engine().get_status()
+
+
+@app.post("/governance/fairness/audit")
+def run_fairness_audit_endpoint(payload: FairnessAuditRequest) -> dict[str, Any]:
+    """Run a popularity/exposure fairness audit on provided or sampled recs."""
+    try:
+        if service is not None:
+            return service.run_fairness_audit(
+                recommendations_by_user=payload.recommendations_by_user,
+                sample_users=payload.sample_users,
+                top_k=payload.top_k,
+            )
+        from music_recommender.model_card import get_global_model_card_engine
+
+        if not payload.recommendations_by_user:
+            raise ValueError(
+                "recommendations_by_user must be provided when "
+                "RecommenderService is unavailable"
+            )
+        return (
+            get_global_model_card_engine()
+            .run_fairness_audit(
+                payload.recommendations_by_user,
+                catalog_item_ids=payload.catalog_item_ids,
+                item_groups=payload.item_groups,
+            )
+            .to_dict()
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/governance/model-card")
+def generate_model_card_endpoint(payload: ModelCardRequest) -> dict[str, Any]:
+    """Generate a structured compliance model card with Markdown export."""
+    try:
+        if service is not None:
+            return service.generate_model_card(
+                model_name=payload.model_name,
+                model_version=payload.model_version,
+            )
+        from music_recommender.model_card import get_global_model_card_engine
+
+        return (
+            get_global_model_card_engine()
+            .generate_model_card(
+                model_name=payload.model_name,
+                model_version=payload.model_version,
+            )
+            .to_dict()
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get("/governance/model-card/latest")
+def get_latest_model_card_endpoint() -> dict[str, Any]:
+    """Retrieve the most recently generated compliance model card."""
+    from music_recommender.model_card import get_global_model_card_engine
+
+    engine = (
+        service.model_card_engine
+        if service is not None
+        else get_global_model_card_engine()
+    )
+    card = engine.get_latest_card()
+    if card is None:
+        raise HTTPException(status_code=404, detail="No model card generated yet.")
+    return card.to_dict()

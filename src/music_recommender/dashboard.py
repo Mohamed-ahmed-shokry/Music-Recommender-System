@@ -1855,6 +1855,36 @@ def _render_cost_tab(service: RecommenderService) -> None:
     )
 
 
+def _render_model_card_tab(service: RecommenderService) -> None:
+    """Render automated bias/fairness audit and compliance model card metrics."""
+    st.subheader("Model Card & Fairness Governance")
+    st.caption(
+        "Monitor exposure Gini balance, fairness audits, and compliance model cards."
+    )
+    if not hasattr(service, "get_model_card_status"):
+        st.info("Model card governance telemetry is unavailable for this service.")
+        return
+
+    status = service.get_model_card_status()
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Fairness Audits", int(status.get("audits_run_total", 0)))
+    col2.metric("Model Cards", int(status.get("cards_generated_total", 0)))
+    col3.metric(
+        "Latest Exposure Gini",
+        f"{float(status.get('latest_exposure_gini', 0.0)):.3f}",
+    )
+    col4.metric(
+        "Compliance Status",
+        str(status.get("latest_compliance_status", "compliant")).upper(),
+    )
+    th = status.get("thresholds", {})
+    st.caption(
+        f"Thresholds: max_gini={th.get('max_exposure_gini', 0.65)} | "
+        f"min_tail={th.get('min_long_tail_share', 0.15)} | "
+        f"min_coverage={th.get('min_catalog_coverage', 0.25)}"
+    )
+
+
 def render_dashboard(service: RecommenderService) -> None:
     """Render the dashboard using an already loaded recommender service."""
     health = service.health()
@@ -2094,6 +2124,7 @@ def render_dashboard(service: RecommenderService) -> None:
             "Cold-Start Onboarding",
             "Mood Trajectory",
             "Cost & Capacity",
+            "Model Card & Fairness",
         ]
     )
     with tabs[0]:
@@ -2147,6 +2178,8 @@ def render_dashboard(service: RecommenderService) -> None:
         _render_trajectory_tab(service)
     with tabs[18]:
         _render_cost_tab(service)
+    with tabs[19]:
+        _render_model_card_tab(service)
 
 
 def main() -> None:
