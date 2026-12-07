@@ -29,6 +29,7 @@ class FakeDashboardService:
         )
         from music_recommender.model_card import ModelCardFairnessEngine
         from music_recommender.mood_trajectory import MoodTrajectoryEngine
+        from music_recommender.multimodal_index import MultiModalVectorIndex
         from music_recommender.postmortem import PostmortemEngine
         from music_recommender.privacy import FederatedPrivacyManager
         from music_recommender.ratelimit import RateLimiterEngine
@@ -53,6 +54,7 @@ class FakeDashboardService:
         self.trajectory_engine = MoodTrajectoryEngine()
         self.cost_engine = CostAttributionEngine()
         self.model_card_engine = ModelCardFairnessEngine()
+        self.vector_index = MultiModalVectorIndex()
         self.context_features: tuple[str, ...] = (
             "log_plays",
             "log_unique_artists",
@@ -514,6 +516,9 @@ class FakeDashboardService:
     def get_model_card_status(self) -> dict[str, Any]:
         return self.model_card_engine.get_status()
 
+    def get_vector_index_status(self) -> dict[str, Any]:
+        return self.vector_index.get_status()
+
     def browse_artists(
         self,
         *,
@@ -901,6 +906,7 @@ def test_dashboard_renders_all_product_workflows() -> None:
         "Mood Trajectory",
         "Cost & Capacity",
         "Model Card & Fairness",
+        "Vector Index & ANN",
     ]
     assert [metric.label for metric in app.metric] == [
         "Listeners",
@@ -954,6 +960,10 @@ def test_dashboard_renders_all_product_workflows() -> None:
         "Model Cards",
         "Latest Exposure Gini",
         "Compliance Status",
+        "Indexed Items",
+        "ANN Queries",
+        "Latest Recall@K",
+        "LSH Buckets",
     ]
 
 
@@ -1617,6 +1627,7 @@ def test_dashboard_entrypoint_renders_with_valid_artifact(
         "Mood Trajectory",
         "Cost & Capacity",
         "Model Card & Fairness",
+        "Vector Index & ANN",
     ]
 
 
@@ -2430,3 +2441,24 @@ def test_dashboard_model_card_tab_rendering() -> None:
     assert not app.exception
     assert any("Model Card & Fairness Governance" in s.value for s in app.subheader)
     assert any("Model Card & Fairness" in str(tab.label) for tab in app.tabs)
+
+
+def test_dashboard_vector_index_tab_rendering() -> None:
+    from music_recommender.multimodal_index import MultiModalItem
+
+    service = FakeDashboardService()
+    service.vector_index.upsert_item(MultiModalItem("d1", "A", (1.0, 0.0), (1.0, 0.0)))
+    service.vector_index.upsert_item(MultiModalItem("d2", "B", (0.9, 0.1), (0.9, 0.1)))
+    service.vector_index.evaluate_ann_recall(top_k=1, max_queries=2)
+
+    app = AppTest.from_function(
+        dashboard_script,
+        args=(service,),
+        default_timeout=10,
+    ).run()
+
+    assert not app.exception
+    assert any(
+        "Multi-Modal Semantic Vector Index & ANN" in s.value for s in app.subheader
+    )
+    assert any("Vector Index & ANN" in str(tab.label) for tab in app.tabs)
