@@ -1050,6 +1050,46 @@ def collect_service_metric_families(
             )
             families.append(cards_fam)
 
+    # 16. Multi-Modal Semantic Vector Index & ANN Metrics
+    vec_idx = getattr(service, "vector_index", None) if service is not None else None
+    if vec_idx is not None and hasattr(vec_idx, "get_status"):
+        with contextlib.suppress(Exception):
+            v_status = vec_idx.get_status()
+            v_labels = dict(custom_labels) if custom_labels else {}
+
+            items_fam = MetricFamily(
+                name="music_recommender_vector_index_items_total",
+                help_text="Total multi-modal items indexed in the vector store.",
+                metric_type=MetricType.GAUGE,
+            )
+            items_fam.add_sample(
+                value=int(v_status.get("items_indexed", 0)),
+                labels=v_labels,
+            )
+            families.append(items_fam)
+
+            q_fam = MetricFamily(
+                name="music_recommender_vector_index_queries_total",
+                help_text="Total exact and LSH-ANN vector similarity queries executed.",
+                metric_type=MetricType.COUNTER,
+            )
+            q_fam.add_sample(
+                value=int(v_status.get("queries_total", 0)),
+                labels=v_labels,
+            )
+            families.append(q_fam)
+
+            recall_fam = MetricFamily(
+                name="music_recommender_vector_index_ann_recall_at_k",
+                help_text="Latest evaluated LSH-ANN Recall@K against exact search.",
+                metric_type=MetricType.GAUGE,
+            )
+            recall_fam.add_sample(
+                value=float(v_status.get("latest_recall_at_k", 0.0)),
+                labels=v_labels,
+            )
+            families.append(recall_fam)
+
     return families
 
 
