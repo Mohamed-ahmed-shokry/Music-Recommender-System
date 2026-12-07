@@ -2,10 +2,10 @@
 
 ## 1. Micro-Task Checklist
 - [x] Task 1: Define Phase 201 & 202 roadmap, update `PLAN.md`, and initialize `docs/PROGRESS.md`.
-- [ ] Task 2: Implement `ModalityType`, `ModalityWeights`, `MultiModalItem`, `VectorSearchHit`, and `ANNRecallBenchmark` in `src/music_recommender/multimodal_index.py`.
-- [ ] Task 3: Add unit tests for multi-modal index models in `tests/test_multimodal_index.py`.
-- [ ] Task 4: Implement `MultiModalVectorIndex` (LSH-ANN + exact search + Recall@K benchmark) and global accessors in `src/music_recommender/multimodal_index.py`.
-- [ ] Task 5: Add unit tests for vector fusion, LSH-ANN vs exact search, Recall@K benchmarking, artifact sync, and JSON persistence in `tests/test_multimodal_index.py`.
+- [x] Task 2: Implement `ModalityType`, `ModalityWeights`, `MultiModalItem`, `VectorSearchHit`, and `ANNRecallBenchmark` in `src/music_recommender/multimodal_index.py`.
+- [x] Task 3: Add unit tests for multi-modal index models in `tests/test_multimodal_index.py`.
+- [x] Task 4: Implement `MultiModalVectorIndex` (LSH-ANN + exact search + Recall@K benchmark) and global accessors in `src/music_recommender/multimodal_index.py`.
+- [x] Task 5: Add unit tests for vector fusion, LSH-ANN vs exact search, Recall@K benchmarking, artifact sync, and JSON persistence in `tests/test_multimodal_index.py`.
 - [ ] Task 6: Integrate `MultiModalVectorIndex` into `RecommenderService` (`src/music_recommender/service.py`) and Prometheus metrics (`src/music_recommender/telemetry.py`).
 - [ ] Task 7: Add service and telemetry integration tests in `tests/test_service.py`.
 - [ ] Task 8: Implement `/vector-index/*` endpoints in `api/main.py`.
@@ -20,8 +20,8 @@
 ## 2. Acceptance Criteria Tracking
 | Criterion | Status | Verification Evidence |
 | :--- | :---: | :--- |
-| AC-1: MultiModalVectorIndex fuses collaborative, audio, and lyrics embeddings and supports exact & LSH-ANN search | `Pending` | `tests/test_multimodal_index.py` |
-| AC-2: MultiModalVectorIndex benchmarks ANN Recall@K vs exact search, syncs from RecommenderArtifact, and supports JSON persistence | `Pending` | `tests/test_multimodal_index.py` |
+| AC-1: MultiModalVectorIndex fuses collaborative, audio, and lyrics embeddings and supports exact & LSH-ANN search | `Passed` | `tests/test_multimodal_index.py` |
+| AC-2: MultiModalVectorIndex benchmarks ANN Recall@K vs exact search, syncs from RecommenderArtifact, and supports JSON persistence | `Passed` | `tests/test_multimodal_index.py` |
 | AC-3: RecommenderService exposes vector-index search/benchmark methods and Prometheus exports vector index metrics | `Pending` | `tests/test_service.py` |
 | AC-4: FastAPI /vector-index/* endpoints validate payloads, execute similarity search, and run Recall@K benchmarks | `Pending` | `tests/test_api.py` |
 | AC-5: CLI commands vector-index-status and vector-index-benchmark execute cleanly in text and --json modes | `Pending` | `tests/test_cli.py` |
