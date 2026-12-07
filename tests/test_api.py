@@ -4203,3 +4203,68 @@ def test_governance_api_endpoints() -> None:
         assert res_status.json()["cards_generated_total"] == 1
     finally:
         api_main.service = original_service
+
+
+def test_vector_index_api_endpoints() -> None:
+    from music_recommender.multimodal_index import (
+        MultiModalItem,
+        MultiModalVectorIndex,
+        set_global_vector_index,
+    )
+
+    original_service = api_main.service
+    idx = MultiModalVectorIndex(num_planes=4, seed=11)
+    idx.upsert_item(MultiModalItem("v1", "One", (1.0, 0.0), (1.0, 0.0), (1.0, 0.0)))
+    idx.upsert_item(MultiModalItem("v2", "Two", (0.9, 0.1), (0.9, 0.1), (0.9, 0.1)))
+    idx.upsert_item(MultiModalItem("v3", "Three", (0.0, 1.0), (0.0, 1.0), (0.0, 1.0)))
+    set_global_vector_index(idx)
+    api_main.service = None
+    try:
+        client = TestClient(api_main.app)
+
+        # 1. ANN & exact search
+        res_ann = client.post(
+            "/vector-index/search",
+            json={"item_id": "v1", "top_k": 2, "use_ann": True},
+        )
+        assert res_ann.status_code == 200
+        assert res_ann.json()["hits"][0]["item_id"] == "v2"
+
+        res_exact = client.post(
+            "/vector-index/search",
+            json={"item_id": "v1", "top_k": 2, "use_ann": False},
+        )
+        assert res_exact.status_code == 200
+        assert res_exact.json()["mode"] == "exact"
+
+        # 2. Validation error (unknown item / extra field)
+        assert (
+            client.post(
+                "/vector-index/search",
+                json={"item_id": "does_not_exist"},
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                "/vector-index/benchmark",
+                json={"top_k": 2, "extra": True},
+            ).status_code
+            == 422
+        )
+
+        # 3. Benchmark & status
+        res_bench = client.post(
+            "/vector-index/benchmark",
+            json={"top_k": 2, "max_queries": 3},
+        )
+        assert res_bench.status_code == 200
+        assert res_bench.json()["num_queries"] == 3
+        assert res_bench.json()["recall_at_k"] > 0.0
+
+        res_status = client.get("/vector-index/status")
+        assert res_status.status_code == 200
+        assert res_status.json()["items_indexed"] == 3
+        assert res_status.json()["benchmarks_total"] == 1
+    finally:
+        api_main.service = original_service
