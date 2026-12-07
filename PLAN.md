@@ -3,7 +3,24 @@
 This plan tracks completed phases, the current phase, and next steps.
 It is updated incrementally as phases land.
 
-## Current milestone (0.53.0) — ready for review (branch `phase/199-model-card-fairness`, PR #53)
+## Current milestone (0.54.0) — in progress (branch `phase/201-multimodal-vector-index`)
+
+Multi-Modal Audio/Lyrics Semantic Vector Index & Hybrid ANN Recall Evaluator.
+The 0.53.0 release delivered automated model card generation, bias & fairness auditing, and compliance export.
+This milestone equips the platform with multi-modal vector fusion (collaborative + audio + lyrics) and an LSH-based ANN Recall@K benchmark harness:
+a Multi-Modal Vector Index (`MultiModalVectorIndex`, `ModalityType`, `ModalityWeights`, `MultiModalItem`, `VectorSearchHit`, `ANNRecallBenchmark`) supporting deterministic random-hyperplane LSH bucketing, exact vs ANN retrieval, Recall@K evaluation, and JSON persistence;
+integration with `RecommenderService`, Prometheus telemetry, FastAPI `/vector-index/*` routes, operator CLI (`vector-index-status`, `vector-index-benchmark`), and Streamlit dashboard (`Vector Index & ANN`).
+
+- Phase 201 — Multi-modal vector index fusion & recall@K benchmark harness (`multimodal_index.py`, in progress).
+- Phase 202 — Hybrid ANN retrieval diagnostics, API/CLI/dashboard integration, and CI release (pending).
+
+## Next milestone (0.55.0) — planned
+
+Automated Canary Rollback Playbooks & Chaos Fault-Injection Harness.
+- Phase 203 — Fault-injection chaos controller & latency/error blast-radius simulator.
+- Phase 204 — Automated canary rollback triggers, API/CLI/dashboard integration, and CI release.
+
+## Previous milestone (0.53.0) — shipped (branch `phase/199-model-card-fairness`, PR #53)
 
 Automated Model Card Generation, Bias & Fairness Auditing, and Compliance Export.
 The 0.52.0 release delivered multi-tenant cost attribution, serving SLO budgeting, and capacity forecasting.
@@ -13,12 +30,6 @@ integration with `RecommenderService`, Prometheus telemetry, FastAPI `/governanc
 
 - Phase 199 — Popularity/exposure fairness auditor & bias metrics engine (`model_card.py`, completed).
 - Phase 200 — Automated Markdown/JSON model card exporter, API/CLI/dashboard integration, and CI release (completed).
-
-## Next milestone (0.54.0) — planned
-
-Multi-Modal Audio/Lyrics Semantic Vector Index & Hybrid ANN Recall Evaluator.
-- Phase 201 — Multi-modal vector index fusion & recall@K benchmark harness.
-- Phase 202 — Hybrid ANN retrieval diagnostics, API/CLI/dashboard integration, and CI release.
 
 ## Previous milestone (0.52.0) — ready for review (branch `phase/197-cost-attribution-capacity`, PR #52)
 
