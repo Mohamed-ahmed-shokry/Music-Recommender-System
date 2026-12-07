@@ -8,8 +8,8 @@
 - [x] Task 5: Add unit tests for vector fusion, LSH-ANN vs exact search, Recall@K benchmarking, artifact sync, and JSON persistence in `tests/test_multimodal_index.py`.
 - [x] Task 6: Integrate `MultiModalVectorIndex` into `RecommenderService` (`src/music_recommender/service.py`) and Prometheus metrics (`src/music_recommender/telemetry.py`).
 - [x] Task 7: Add service and telemetry integration tests in `tests/test_service.py`.
-- [ ] Task 8: Implement `/vector-index/*` endpoints in `api/main.py`.
-- [ ] Task 9: Add API integration tests for `/vector-index/*` in `tests/test_api.py`.
+- [x] Task 8: Implement `/vector-index/*` endpoints in `api/main.py`.
+- [x] Task 9: Add API integration tests for `/vector-index/*` in `tests/test_api.py`.
 - [ ] Task 10: Implement CLI commands `vector-index-status` and `vector-index-benchmark` in `src/music_recommender/cli.py`.
 - [ ] Task 11: Add CLI tests in `tests/test_cli.py`.
 - [ ] Task 12: Add `"Vector Index & ANN"` tab to `src/music_recommender/dashboard.py` and test in `tests/test_dashboard.py`.
@@ -23,7 +23,7 @@
 | AC-1: MultiModalVectorIndex fuses collaborative, audio, and lyrics embeddings and supports exact & LSH-ANN search | `Passed` | `tests/test_multimodal_index.py` |
 | AC-2: MultiModalVectorIndex benchmarks ANN Recall@K vs exact search, syncs from RecommenderArtifact, and supports JSON persistence | `Passed` | `tests/test_multimodal_index.py` |
 | AC-3: RecommenderService exposes vector-index search/benchmark methods and Prometheus exports vector index metrics | `Passed` | `tests/test_service.py` |
-| AC-4: FastAPI /vector-index/* endpoints validate payloads, execute similarity search, and run Recall@K benchmarks | `Pending` | `tests/test_api.py` |
+| AC-4: FastAPI /vector-index/* endpoints validate payloads, execute similarity search, and run Recall@K benchmarks | `Passed` | `tests/test_api.py` |
 | AC-5: CLI commands vector-index-status and vector-index-benchmark execute cleanly in text and --json modes | `Pending` | `tests/test_cli.py` |
 | AC-6: Streamlit dashboard renders Vector Index & ANN tab cleanly without errors | `Pending` | `tests/test_dashboard.py` |
 | AC-7: All local CI-parity checks and remote CI workflow runs pass 100% | `Pending` | Local checks + GitHub Actions runs |
