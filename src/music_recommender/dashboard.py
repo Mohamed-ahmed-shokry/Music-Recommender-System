@@ -1885,6 +1885,32 @@ def _render_model_card_tab(service: RecommenderService) -> None:
     )
 
 
+def _render_vector_index_tab(service: RecommenderService) -> None:
+    """Render multi-modal semantic vector index and LSH-ANN Recall@K metrics."""
+    st.subheader("Multi-Modal Semantic Vector Index & ANN")
+    st.caption(
+        "Monitor collaborative/audio/lyrics fusion index size, LSH buckets, "
+        "and hybrid ANN Recall@K benchmarks."
+    )
+    if not hasattr(service, "get_vector_index_status"):
+        st.info("Vector index telemetry is unavailable for this service.")
+        return
+
+    status = service.get_vector_index_status()
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Indexed Items", int(status.get("items_indexed", 0)))
+    col2.metric("ANN Queries", int(status.get("queries_total", 0)))
+    col3.metric(
+        "Latest Recall@K", f"{float(status.get('latest_recall_at_k', 0.0)):.3f}"
+    )
+    col4.metric("LSH Buckets", int(status.get("bucket_count", 0)))
+    weights = status.get("weights", {})
+    st.caption(
+        f"Modality Weights: collab={weights.get('collaborative', 0.5)} | "
+        f"audio={weights.get('audio', 0.3)} | lyrics={weights.get('lyrics', 0.2)}"
+    )
+
+
 def render_dashboard(service: RecommenderService) -> None:
     """Render the dashboard using an already loaded recommender service."""
     health = service.health()
@@ -2125,6 +2151,7 @@ def render_dashboard(service: RecommenderService) -> None:
             "Mood Trajectory",
             "Cost & Capacity",
             "Model Card & Fairness",
+            "Vector Index & ANN",
         ]
     )
     with tabs[0]:
@@ -2180,6 +2207,8 @@ def render_dashboard(service: RecommenderService) -> None:
         _render_cost_tab(service)
     with tabs[19]:
         _render_model_card_tab(service)
+    with tabs[20]:
+        _render_vector_index_tab(service)
 
 
 def main() -> None:
