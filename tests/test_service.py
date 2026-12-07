@@ -2992,3 +2992,29 @@ def test_service_cost_attribution_and_telemetry_integration(tmp_path: Path) -> N
     assert "music_recommender_cost_attributed_usd_total" in prom_text
     assert "music_recommender_cost_tenants_tracked 1" in prom_text
     assert "music_recommender_cost_tenants_over_budget 0" in prom_text
+
+
+def test_service_model_card_and_telemetry_integration(tmp_path: Path) -> None:
+    from music_recommender.model_card import ModelCardFairnessEngine
+    from music_recommender.telemetry import export_prometheus_metrics
+
+    service = create_service(tmp_path)
+    service.model_card_engine = ModelCardFairnessEngine()
+
+    audit = service.run_fairness_audit(sample_users=3, top_k=3)
+    assert "exposure_gini" in audit
+    assert 0.0 <= audit["exposure_gini"] <= 1.0
+
+    card = service.generate_model_card(model_version="0.53.0")
+    assert card["model_version"] == "0.53.0"
+    assert "# Model Card:" in card["markdown"]
+    assert card["training_summary"]["num_users"] > 0
+
+    status = service.get_model_card_status()
+    assert status["audits_run_total"] == 1
+    assert status["cards_generated_total"] == 1
+
+    prom_text = export_prometheus_metrics(service)
+    assert "music_recommender_fairness_audits_total 1" in prom_text
+    assert "music_recommender_fairness_exposure_gini" in prom_text
+    assert "music_recommender_model_cards_generated_total 1" in prom_text

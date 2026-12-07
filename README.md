@@ -1218,6 +1218,13 @@ Threshold alerts over the metrics above are declared once in `music_recommender.
     uv run music-recommender capacity-forecast --samples 100000,120000,140000 --horizon-days 30
     ```
 
+23. **Automated Model Card Generation, Bias & Fairness Auditing & Compliance Export** — Audit recommendation exposure Gini, long-tail share, catalog coverage, and group disparity, and export structured Markdown/JSON compliance model cards:
+
+    ```bash
+    uv run music-recommender fairness-audit                          # run exposure & long-tail fairness audit
+    uv run music-recommender model-card --model-version 0.53.0       # export Markdown compliance model card
+    ```
+
 ## API Reference
 
 Train before starting the API:
@@ -1342,6 +1349,10 @@ uv run uvicorn api.main:app --reload
 | `POST` | `/cost/usage` | Record billable resource usage for a tenant |
 | `GET` | `/cost/tenants/{tenant_id}` | Return attributed USD cost summary for a tenant |
 | `POST` | `/cost/forecast` | Forecast future serving demand, replicas, headroom, and monthly cost |
+| `GET` | `/governance/status` | Return fairness auditing and compliance model card telemetry |
+| `POST` | `/governance/fairness/audit` | Run popularity/exposure fairness audit across recommendations |
+| `POST` | `/governance/model-card` | Generate a structured Markdown/JSON compliance model card |
+| `GET` | `/governance/model-card/latest` | Retrieve the most recently generated compliance model card |
 
 Example requests:
 

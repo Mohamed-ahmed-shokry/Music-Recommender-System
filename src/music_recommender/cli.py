@@ -6986,5 +6986,90 @@ def capacity_forecast_command(
     typer.echo(f"Est. Monthly:   ${report['projected_monthly_cost_usd']:.2f}")
 
 
+def _get_model_card_engine_or_service() -> tuple[Any | None, Any]:
+    from music_recommender.model_card import get_global_model_card_engine
+
+    service: RecommenderService | None = None
+    try:
+        service = RecommenderService.from_artifacts()
+    except Exception as exc:
+        logger.debug("RecommenderService unavailable: %s", exc)
+
+    if service is not None:
+        return service, service.model_card_engine
+    return None, get_global_model_card_engine()
+
+
+@app.command("fairness-audit")
+def fairness_audit_command(
+    sample_users: Annotated[
+        int,
+        typer.Option("--sample-users", help="Number of users to sample for audit."),
+    ] = 5,
+    top_k: Annotated[
+        int,
+        typer.Option("--top-k", help="Top-K recommendations per user to audit."),
+    ] = 5,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON fairness audit report."),
+    ] = False,
+) -> None:
+    """Run a popularity and exposure fairness audit across recommendations."""
+    service, engine = _get_model_card_engine_or_service()
+    if service is not None:
+        report = service.run_fairness_audit(sample_users=sample_users, top_k=top_k)
+    else:
+        report = engine.run_fairness_audit(
+            {"u1": ["a1", "a2", "a3"], "u2": ["a2", "a3", "a4"]},
+            catalog_item_ids=["a1", "a2", "a3", "a4"],
+        ).to_dict()
+
+    if as_json:
+        typer.echo(json.dumps(report, indent=2))
+        return
+
+    typer.secho("=== Bias & Fairness Audit Report ===", bold=True)
+    typer.echo(f"Audit ID:         {report['audit_id']}")
+    typer.echo(f"Verdict:          {report['status']}")
+    typer.echo(f"Exposure Gini:    {report['exposure_gini']:.4f}")
+    typer.echo(f"Long-Tail Share:  {report['long_tail_share']:.4f}")
+    typer.echo(f"Catalog Coverage: {report['catalog_coverage']:.4f}")
+    typer.echo(f"Group Disparity:  {report['group_disparity']:.4f}")
+
+
+@app.command("model-card")
+def model_card_command(
+    model_name: Annotated[
+        str,
+        typer.Option("--model-name", help="Model name for the compliance card."),
+    ] = "hybrid-als-music-recommender",
+    model_version: Annotated[
+        str,
+        typer.Option("--model-version", help="Model version string."),
+    ] = "0.53.0",
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON compliance model card."),
+    ] = False,
+) -> None:
+    """Generate and export a structured Markdown/JSON compliance model card."""
+    service, engine = _get_model_card_engine_or_service()
+    if service is not None:
+        card = service.generate_model_card(
+            model_name=model_name, model_version=model_version
+        )
+    else:
+        card = engine.generate_model_card(
+            model_name=model_name, model_version=model_version
+        ).to_dict()
+
+    if as_json:
+        typer.echo(json.dumps(card, indent=2))
+        return
+
+    typer.echo(card["markdown"])
+
+
 if __name__ == "__main__":
     app()  # pragma: no cover - CLI entry point invoked by `python -m`

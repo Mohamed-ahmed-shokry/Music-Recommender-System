@@ -1,3 +1,65 @@
+# Milestone 0.54.0 Roadmap — Phase 201 & 202
+
+## Phase 201 & 202: Multi-Modal Audio/Lyrics Semantic Vector Index & Hybrid ANN Recall Evaluator (0.54.0)
+
+### 1. Objective
+Equip the recommendation platform with a multi-modal semantic vector index (collaborative + audio + lyrics fusion) and an LSH-based Approximate Nearest Neighbor (ANN) Recall@K benchmark harness:
+1. A **Multi-Modal Vector Index & ANN Evaluator** (`MultiModalVectorIndex`, `ModalityType`, `ModalityWeights`, `MultiModalItem`, `VectorSearchHit`, `ANNRecallBenchmark`) supporting weighted multi-modal vector fusion, deterministic random-hyperplane LSH bucketing, exact vs ANN cosine retrieval, and Recall@K benchmarking.
+2. **Auditability & Persistence** tracking indexed item counts, query volume, latest Recall@K, LSH bucket counts, and JSON state snapshot persistence.
+3. Integration with `RecommenderService`, Prometheus telemetry (`telemetry.py`), FastAPI `/vector-index/*` routes, operator CLI (`vector-index-status`, `vector-index-benchmark`), and Streamlit dashboard (`Vector Index & ANN`), releasing Milestone 0.54.0 with 100% green CI.
+
+### 2. Scope
+1. **Multi-Modal Vector Index (`src/music_recommender/multimodal_index.py`)**: `ModalityType`, `ModalityWeights`, `MultiModalItem`, `VectorSearchHit`, `ANNRecallBenchmark`, `MultiModalVectorIndex`.
+2. **Service & Telemetry (`src/music_recommender/service.py`, `telemetry.py`)**: Wire `self.vector_index` and export `music_recommender_vector_index_items_total`, `music_recommender_vector_index_queries_total`, `music_recommender_vector_index_ann_recall_at_k`.
+3. **FastAPI Endpoints (`api/main.py`)**: `GET /vector-index/status`, `POST /vector-index/search`, `POST /vector-index/benchmark`.
+4. **CLI & Dashboard (`cli.py`, `dashboard.py`)**: `vector-index-status`, `vector-index-benchmark`, and `"Vector Index & ANN"` Streamlit tab.
+5. **Tests, Docs & Release 0.54.0**: Tests across `tests/test_multimodal_index.py`, `tests/test_service.py`, `tests/test_api.py`, `tests/test_cli.py`, `tests/test_dashboard.py`, plus `README.md`, `CHANGELOG.md`, `PLAN.md`, `docs/PROGRESS.md`, and `pyproject.toml` (`0.54.0`).
+
+### 3. Acceptance Criteria
+- [ ] AC-1: `MultiModalVectorIndex` fuses collaborative, audio, and lyrics embeddings and supports both exact and LSH-ANN cosine search.
+- [ ] AC-2: `MultiModalVectorIndex` benchmarks ANN Recall@K vs exact search, syncs from `RecommenderArtifact`, and supports JSON state persistence.
+- [ ] AC-3: `RecommenderService` exposes vector-index search/benchmark methods and Prometheus exports vector index metrics.
+- [ ] AC-4: FastAPI `/vector-index/*` endpoints validate payloads, execute similarity search, and run Recall@K benchmarks.
+- [ ] AC-5: CLI commands `vector-index-status` and `vector-index-benchmark` execute cleanly in text and `--json` modes.
+- [ ] AC-6: Streamlit dashboard renders the `"Vector Index & ANN"` tab cleanly without errors.
+- [ ] AC-7: All local CI-parity checks and remote CI workflow runs pass 100%.
+
+### 4. Exclusions
+- External C++/GPU FAISS/Milvus cluster deployment is deferred; LSH-ANN indexing and Recall@K benchmarking run deterministically in pure Python.
+
+---
+
+# Milestone 0.53.0 Roadmap — Phase 199 & 200
+
+## Phase 199 & 200: Automated Model Card Generation, Bias & Fairness Auditing, and Compliance Export (0.53.0)
+
+### 1. Objective
+Equip the recommendation platform with automated bias & fairness auditing and structured compliance model card generation:
+1. A **Model Card & Fairness Engine** (`ModelCardFairnessEngine`, `ComplianceStatus`, `FairnessThresholds`, `FairnessAuditReport`, `ModelCard`) computing exposure Gini coefficient, long-tail share, catalog coverage, and group exposure disparity, and synthesizing structured Markdown/JSON compliance model cards.
+2. **Auditability & Persistence** tracking executed fairness audits, generated model cards, compliance status, and JSON state snapshot persistence.
+3. Integration with `RecommenderService`, Prometheus telemetry (`telemetry.py`), FastAPI `/governance/*` routes, operator CLI (`fairness-audit`, `model-card`), and Streamlit dashboard (`Model Card & Fairness`), releasing Milestone 0.53.0 with 100% green CI.
+
+### 2. Scope
+1. **Model Card & Fairness Engine (`src/music_recommender/model_card.py`)**: `ComplianceStatus`, `FairnessThresholds`, `FairnessAuditReport`, `ModelCard`, `compute_gini`, `ModelCardFairnessEngine`.
+2. **Service & Telemetry (`src/music_recommender/service.py`, `telemetry.py`)**: Wire `self.model_card_engine` and export `music_recommender_fairness_audits_total`, `music_recommender_fairness_exposure_gini`, `music_recommender_model_cards_generated_total`.
+3. **FastAPI Endpoints (`api/main.py`)**: `GET /governance/status`, `POST /governance/fairness/audit`, `POST /governance/model-card`, `GET /governance/model-card/latest`.
+4. **CLI & Dashboard (`cli.py`, `dashboard.py`)**: `fairness-audit`, `model-card`, and `"Model Card & Fairness"` Streamlit tab.
+5. **Tests, Docs & Release 0.53.0**: Tests across `tests/test_model_card.py`, `tests/test_service.py`, `tests/test_api.py`, `tests/test_cli.py`, `tests/test_dashboard.py`, plus `README.md`, `CHANGELOG.md`, `PLAN.md`, `docs/PROGRESS.md`, and `pyproject.toml` (`0.53.0`).
+
+### 3. Acceptance Criteria
+- [ ] AC-1: `ModelCardFairnessEngine` computes exposure Gini, long-tail share, catalog coverage, and group disparity with threshold compliance checks.
+- [ ] AC-2: `ModelCardFairnessEngine` generates structured `ModelCard` reports with Markdown export and JSON state persistence.
+- [ ] AC-3: `RecommenderService` exposes fairness/model-card methods and Prometheus exports fairness and model card metrics.
+- [ ] AC-4: FastAPI `/governance/*` endpoints validate payloads, run fairness audits, and generate/serve model cards.
+- [ ] AC-5: CLI commands `fairness-audit` and `model-card` execute cleanly in text/Markdown and `--json` modes.
+- [ ] AC-6: Streamlit dashboard renders the `"Model Card & Fairness"` tab cleanly without errors.
+- [ ] AC-7: All local CI-parity checks and remote CI workflow runs pass 100%.
+
+### 4. Exclusions
+- External PDF rendering and GRC portal webhooks are deferred; compliance export is delivered in structured JSON and Markdown formats in-process.
+
+---
+
 # Milestone 0.52.0 Roadmap — Phase 197 & 198
 
 ## Phase 197 & 198: Multi-Tenant Cost Attribution, Serving SLO Budgeting, and Capacity Forecasting (0.52.0)

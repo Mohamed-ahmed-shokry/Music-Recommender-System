@@ -1008,6 +1008,48 @@ def collect_service_metric_families(
             )
             families.append(over_fam)
 
+    # 15. Model Card & Fairness Governance Metrics
+    mc_eng = (
+        getattr(service, "model_card_engine", None) if service is not None else None
+    )
+    if mc_eng is not None and hasattr(mc_eng, "get_status"):
+        with contextlib.suppress(Exception):
+            mc_status = mc_eng.get_status()
+            mc_labels = dict(custom_labels) if custom_labels else {}
+
+            audits_fam = MetricFamily(
+                name="music_recommender_fairness_audits_total",
+                help_text="Total popularity and exposure fairness audits executed.",
+                metric_type=MetricType.COUNTER,
+            )
+            audits_fam.add_sample(
+                value=int(mc_status.get("audits_run_total", 0)),
+                labels=mc_labels,
+            )
+            families.append(audits_fam)
+
+            gini_fam = MetricFamily(
+                name="music_recommender_fairness_exposure_gini",
+                help_text="Latest audited recommendation exposure Gini coefficient.",
+                metric_type=MetricType.GAUGE,
+            )
+            gini_fam.add_sample(
+                value=float(mc_status.get("latest_exposure_gini", 0.0)),
+                labels=mc_labels,
+            )
+            families.append(gini_fam)
+
+            cards_fam = MetricFamily(
+                name="music_recommender_model_cards_generated_total",
+                help_text="Total compliance model cards generated.",
+                metric_type=MetricType.COUNTER,
+            )
+            cards_fam.add_sample(
+                value=int(mc_status.get("cards_generated_total", 0)),
+                labels=mc_labels,
+            )
+            families.append(cards_fam)
+
     return families
 
 

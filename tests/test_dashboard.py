@@ -27,6 +27,7 @@ class FakeDashboardService:
             DriftMonitorConfig,
             FeatureDriftMonitor,
         )
+        from music_recommender.model_card import ModelCardFairnessEngine
         from music_recommender.mood_trajectory import MoodTrajectoryEngine
         from music_recommender.postmortem import PostmortemEngine
         from music_recommender.privacy import FederatedPrivacyManager
@@ -51,6 +52,7 @@ class FakeDashboardService:
         self.transfer_engine = ColdStartTransferEngine()
         self.trajectory_engine = MoodTrajectoryEngine()
         self.cost_engine = CostAttributionEngine()
+        self.model_card_engine = ModelCardFairnessEngine()
         self.context_features: tuple[str, ...] = (
             "log_plays",
             "log_unique_artists",
@@ -509,6 +511,9 @@ class FakeDashboardService:
     def get_cost_attribution_status(self) -> dict[str, Any]:
         return self.cost_engine.get_status()
 
+    def get_model_card_status(self) -> dict[str, Any]:
+        return self.model_card_engine.get_status()
+
     def browse_artists(
         self,
         *,
@@ -895,6 +900,7 @@ def test_dashboard_renders_all_product_workflows() -> None:
         "Cold-Start Onboarding",
         "Mood Trajectory",
         "Cost & Capacity",
+        "Model Card & Fairness",
     ]
     assert [metric.label for metric in app.metric] == [
         "Listeners",
@@ -944,6 +950,10 @@ def test_dashboard_renders_all_product_workflows() -> None:
         "Total Cost (USD)",
         "Over-Budget Tenants",
         "Total Requests",
+        "Fairness Audits",
+        "Model Cards",
+        "Latest Exposure Gini",
+        "Compliance Status",
     ]
 
 
@@ -1606,6 +1616,7 @@ def test_dashboard_entrypoint_renders_with_valid_artifact(
         "Cold-Start Onboarding",
         "Mood Trajectory",
         "Cost & Capacity",
+        "Model Card & Fairness",
     ]
 
 
@@ -2400,3 +2411,22 @@ def test_dashboard_cost_tab_rendering() -> None:
         "Multi-Tenant Cost Attribution & Capacity" in s.value for s in app.subheader
     )
     assert any("Cost & Capacity" in str(tab.label) for tab in app.tabs)
+
+
+def test_dashboard_model_card_tab_rendering() -> None:
+    service = FakeDashboardService()
+    service.model_card_engine.run_fairness_audit(
+        {"u1": ["a1", "a2"], "u2": ["a2", "a3"]},
+        catalog_item_ids=["a1", "a2", "a3"],
+    )
+    service.model_card_engine.generate_model_card(model_version="0.53.0")
+
+    app = AppTest.from_function(
+        dashboard_script,
+        args=(service,),
+        default_timeout=10,
+    ).run()
+
+    assert not app.exception
+    assert any("Model Card & Fairness Governance" in s.value for s in app.subheader)
+    assert any("Model Card & Fairness" in str(tab.label) for tab in app.tabs)
