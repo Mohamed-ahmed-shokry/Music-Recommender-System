@@ -5102,3 +5102,51 @@ def test_fairness_and_model_card_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     assert res_card_json.exit_code == 0
     card_data = json.loads(res_card_json.output)
     assert card_data["model_version"] == "0.53.0"
+
+
+def test_vector_index_cli(monkeypatch: pytest.MonkeyPatch) -> None:
+    from typer.testing import CliRunner
+
+    from music_recommender.multimodal_index import (
+        MultiModalItem,
+        MultiModalVectorIndex,
+        set_global_vector_index,
+    )
+
+    idx = MultiModalVectorIndex(num_planes=4, seed=5)
+    idx.upsert_item(MultiModalItem("c1", "Track 1", (1.0, 0.0), (1.0, 0.0)))
+    idx.upsert_item(MultiModalItem("c2", "Track 2", (0.8, 0.2), (0.9, 0.1)))
+    idx.upsert_item(MultiModalItem("c3", "Track 3", (0.0, 1.0), (0.0, 1.0)))
+    set_global_vector_index(idx)
+    monkeypatch.setattr(
+        cli.RecommenderService,
+        "from_artifacts",
+        staticmethod(
+            lambda *args, **kwargs: (_ for _ in ()).throw(FileNotFoundError())
+        ),
+    )
+
+    runner = CliRunner()
+
+    # 1. vector-index-benchmark text & --json
+    res_bench_json = runner.invoke(
+        cli.app,
+        ["vector-index-benchmark", "--top-k", "2", "--max-queries", "3", "--json"],
+    )
+    assert res_bench_json.exit_code == 0
+    bench = json.loads(res_bench_json.output)
+    assert bench["num_queries"] == 3
+    assert bench["recall_at_k"] > 0.0
+
+    res_bench_text = runner.invoke(cli.app, ["vector-index-benchmark", "--top-k", "2"])
+    assert res_bench_text.exit_code == 0
+    assert "Hybrid ANN Recall@2 Benchmark" in res_bench_text.output
+
+    # 2. vector-index-status text & --json
+    res_status = runner.invoke(cli.app, ["vector-index-status"])
+    assert res_status.exit_code == 0
+    assert "Multi-Modal Vector Index & ANN Status" in res_status.output
+
+    res_status_json = runner.invoke(cli.app, ["vector-index-status", "--json"])
+    assert res_status_json.exit_code == 0
+    assert json.loads(res_status_json.output)["items_indexed"] == 3
