@@ -3317,3 +3317,96 @@ def get_latest_model_card_endpoint() -> dict[str, Any]:
     if card is None:
         raise HTTPException(status_code=404, detail="No model card generated yet.")
     return card.to_dict()
+
+
+class VectorSearchRequest(BaseModel):
+    """Payload for multi-modal exact or LSH-ANN vector similarity search."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    item_id: str = Field(..., min_length=1)
+    top_k: int = Field(default=5, ge=1, le=50)
+    use_ann: bool = True
+    max_probe_buckets: int = Field(default=6, ge=1, le=64)
+
+
+class VectorBenchmarkRequest(BaseModel):
+    """Payload for evaluating LSH-ANN Recall@K against exact cosine search."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    top_k: int = Field(default=5, ge=1, le=50)
+    max_queries: int = Field(default=20, ge=1, le=200)
+    max_probe_buckets: int = Field(default=6, ge=1, le=64)
+
+
+@app.get("/vector-index/status")
+def get_vector_index_status_endpoint() -> dict[str, Any]:
+    """Return multi-modal semantic vector index and ANN benchmark status."""
+    if service is not None:
+        return service.get_vector_index_status()
+    from music_recommender.multimodal_index import get_global_vector_index
+
+    return get_global_vector_index().get_status()
+
+
+@app.post("/vector-index/search")
+def search_vector_index_endpoint(payload: VectorSearchRequest) -> dict[str, Any]:
+    """Search similar items using multi-modal LSH-ANN or exact cosine search."""
+    try:
+        if service is not None:
+            hits = service.search_multimodal_similar(
+                payload.item_id,
+                top_k=payload.top_k,
+                use_ann=payload.use_ann,
+                max_probe_buckets=payload.max_probe_buckets,
+            )
+        else:
+            from music_recommender.multimodal_index import get_global_vector_index
+
+            idx = get_global_vector_index()
+            raw = (
+                idx.search_ann(
+                    payload.item_id,
+                    top_k=payload.top_k,
+                    max_probe_buckets=payload.max_probe_buckets,
+                )
+                if payload.use_ann
+                else idx.search_exact(payload.item_id, top_k=payload.top_k)
+            )
+            hits = [h.to_dict() for h in raw]
+        return {
+            "query_item_id": payload.item_id,
+            "mode": "ann" if payload.use_ann else "exact",
+            "hits": hits,
+            "count": len(hits),
+        }
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/vector-index/benchmark")
+def benchmark_vector_index_endpoint(
+    payload: VectorBenchmarkRequest,
+) -> dict[str, Any]:
+    """Evaluate LSH-ANN Recall@K and latency speedup against exact cosine search."""
+    try:
+        if service is not None:
+            return service.evaluate_vector_index_recall(
+                top_k=payload.top_k,
+                max_queries=payload.max_queries,
+                max_probe_buckets=payload.max_probe_buckets,
+            )
+        from music_recommender.multimodal_index import get_global_vector_index
+
+        return (
+            get_global_vector_index()
+            .evaluate_ann_recall(
+                top_k=payload.top_k,
+                max_queries=payload.max_queries,
+                max_probe_buckets=payload.max_probe_buckets,
+            )
+            .to_dict()
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
