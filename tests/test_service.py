@@ -3018,3 +3018,30 @@ def test_service_model_card_and_telemetry_integration(tmp_path: Path) -> None:
     assert "music_recommender_fairness_audits_total 1" in prom_text
     assert "music_recommender_fairness_exposure_gini" in prom_text
     assert "music_recommender_model_cards_generated_total 1" in prom_text
+
+
+def test_service_vector_index_and_telemetry_integration(tmp_path: Path) -> None:
+    from music_recommender.multimodal_index import MultiModalVectorIndex
+    from music_recommender.telemetry import export_prometheus_metrics
+
+    service = create_service(tmp_path)
+    service.vector_index = MultiModalVectorIndex()
+    synced = service.vector_index.sync_from_artifact(service.artifact)
+    assert synced > 0
+
+    first_artist = next(iter(service.artifact.mappings["artist_id_to_index"].keys()))
+    hits = service.search_multimodal_similar(str(first_artist), top_k=3, use_ann=True)
+    assert len(hits) >= 1
+
+    bench = service.evaluate_vector_index_recall(top_k=3, max_queries=5)
+    assert bench["num_queries"] >= 1
+    assert 0.0 <= bench["recall_at_k"] <= 1.0
+
+    status = service.get_vector_index_status()
+    assert status["items_indexed"] == synced
+    assert status["benchmarks_total"] == 1
+
+    prom_text = export_prometheus_metrics(service)
+    assert f"music_recommender_vector_index_items_total {synced}" in prom_text
+    assert "music_recommender_vector_index_queries_total" in prom_text
+    assert "music_recommender_vector_index_ann_recall_at_k" in prom_text

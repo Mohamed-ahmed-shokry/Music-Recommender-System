@@ -159,6 +159,10 @@ from music_recommender.mood_trajectory import (
     get_global_trajectory_engine,
     infer_mood_point,
 )
+from music_recommender.multimodal_index import (
+    MultiModalVectorIndex,
+    get_global_vector_index,
+)
 from music_recommender.postmortem import (
     IncidentSeverity,
     PostmortemEngine,
@@ -258,6 +262,7 @@ class RecommenderService:
         trajectory_engine: MoodTrajectoryEngine | None = None,
         cost_engine: CostAttributionEngine | None = None,
         model_card_engine: ModelCardFairnessEngine | None = None,
+        vector_index: MultiModalVectorIndex | None = None,
     ) -> None:
         self.artifact = artifact
         self.cold_start_policy = cold_start_policy
@@ -659,6 +664,12 @@ class RecommenderService:
             self.model_card_engine = model_card_engine
         else:
             self.model_card_engine = get_global_model_card_engine()
+        if vector_index is not None:
+            self.vector_index = vector_index
+        else:
+            self.vector_index = get_global_vector_index()
+        if self.vector_index.item_count == 0 and self.artifact is not None:
+            self.vector_index.sync_from_artifact(self.artifact)
 
     def _register_default_remediation_handlers(self) -> None:
         """Register built-in self-healing remediation handlers and fallback rules."""
@@ -2141,6 +2152,42 @@ class RecommenderService:
             model_name=model_name,
             model_version=model_version,
             training_summary=training_summary,
+        ).to_dict()
+
+    def get_vector_index_status(self) -> dict[str, Any]:
+        """Return multi-modal semantic vector index and ANN benchmark status."""
+        return self.vector_index.get_status()
+
+    def search_multimodal_similar(
+        self,
+        item_id: str,
+        *,
+        top_k: int = 5,
+        use_ann: bool = True,
+        max_probe_buckets: int = 6,
+    ) -> list[dict[str, Any]]:
+        """Retrieve similar items using multi-modal LSH-ANN or exact cosine search."""
+        hits = (
+            self.vector_index.search_ann(
+                item_id, top_k=top_k, max_probe_buckets=max_probe_buckets
+            )
+            if use_ann
+            else self.vector_index.search_exact(item_id, top_k=top_k)
+        )
+        return [h.to_dict() for h in hits]
+
+    def evaluate_vector_index_recall(
+        self,
+        *,
+        top_k: int = 5,
+        max_queries: int = 20,
+        max_probe_buckets: int = 6,
+    ) -> dict[str, Any]:
+        """Evaluate LSH-ANN Recall@K and latency speedup against exact search."""
+        return self.vector_index.evaluate_ann_recall(
+            top_k=top_k,
+            max_queries=max_queries,
+            max_probe_buckets=max_probe_buckets,
         ).to_dict()
 
     def record_request(

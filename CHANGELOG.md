@@ -5,6 +5,20 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.54.0] - 2026-12-07
+
+### Added
+
+- **Multi-Modal Audio/Lyrics Semantic Vector Index (Phase 201):**
+  - Implemented `MultiModalVectorIndex` in `src/music_recommender/multimodal_index.py` with `ModalityType`, `ModalityWeights`, `MultiModalItem`, `VectorSearchHit`, and `ANNRecallBenchmark`.
+  - Added weighted collaborative/audio/lyrics embedding fusion, deterministic random-hyperplane LSH bucketing, multi-probe ANN search (`search_ann()`), exact cosine search (`search_exact()`), `sync_from_artifact()`, and JSON state snapshot persistence.
+
+- **Hybrid ANN Recall@K Evaluator, Telemetry & Operator Controls (Phase 202):**
+  - Added Recall@K & latency speedup benchmarking (`evaluate_ann_recall()`) comparing LSH-ANN against exact cosine ground truth.
+  - Integrated `MultiModalVectorIndex` into `RecommenderService` and Prometheus exposition (`music_recommender_vector_index_items_total`, `music_recommender_vector_index_queries_total`, `music_recommender_vector_index_ann_recall_at_k`).
+  - Added FastAPI routes `GET /vector-index/status`, `POST /vector-index/search`, and `POST /vector-index/benchmark`.
+  - Added operator CLI commands `music-recommender vector-index-status` and `music-recommender vector-index-benchmark`, plus the `"Vector Index & ANN"` Streamlit dashboard tab.
+
 ## [0.53.0] - 2026-12-04
 
 ### Added

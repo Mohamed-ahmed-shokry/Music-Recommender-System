@@ -1225,6 +1225,13 @@ Threshold alerts over the metrics above are declared once in `music_recommender.
     uv run music-recommender model-card --model-version 0.53.0       # export Markdown compliance model card
     ```
 
+24. **Multi-Modal Audio/Lyrics Semantic Vector Index & Hybrid ANN Recall Evaluator** — Fuse collaborative, audio, and lyrics embeddings into an LSH-ANN index and benchmark Recall@K vs exact cosine search:
+
+    ```bash
+    uv run music-recommender vector-index-status                     # inspect indexed items, LSH buckets, and recall
+    uv run music-recommender vector-index-benchmark --top-k 5        # run hybrid ANN Recall@K benchmark
+    ```
+
 ## API Reference
 
 Train before starting the API:
@@ -1353,6 +1360,9 @@ uv run uvicorn api.main:app --reload
 | `POST` | `/governance/fairness/audit` | Run popularity/exposure fairness audit across recommendations |
 | `POST` | `/governance/model-card` | Generate a structured Markdown/JSON compliance model card |
 | `GET` | `/governance/model-card/latest` | Retrieve the most recently generated compliance model card |
+| `GET` | `/vector-index/status` | Return multi-modal vector index and LSH-ANN benchmark status |
+| `POST` | `/vector-index/search` | Search similar items via LSH-ANN or exact multi-modal cosine search |
+| `POST` | `/vector-index/benchmark` | Evaluate LSH-ANN Recall@K and speedup against exact search |
 
 Example requests:
 

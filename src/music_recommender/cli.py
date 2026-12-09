@@ -7071,5 +7071,89 @@ def model_card_command(
     typer.echo(card["markdown"])
 
 
+def _get_vector_index_or_service() -> tuple[Any | None, Any]:
+    from music_recommender.multimodal_index import get_global_vector_index
+
+    service: RecommenderService | None = None
+    try:
+        service = RecommenderService.from_artifacts()
+    except Exception as exc:
+        logger.debug("RecommenderService unavailable: %s", exc)
+
+    if service is not None:
+        return service, service.vector_index
+    return None, get_global_vector_index()
+
+
+@app.command("vector-index-status")
+def vector_index_status_command(
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON multi-modal vector index status."),
+    ] = False,
+) -> None:
+    """Display multi-modal vector index size, LSH buckets, and ANN recall."""
+    _service, idx = _get_vector_index_or_service()
+    status = idx.get_status()
+    if as_json:
+        typer.echo(json.dumps(status, indent=2))
+        return
+
+    typer.secho("=== Multi-Modal Vector Index & ANN Status ===", bold=True)
+    typer.echo(f"Indexed Items:   {status['items_indexed']}")
+    typer.echo(
+        f"LSH Buckets:     {status['bucket_count']} (planes={status['num_planes']})"
+    )
+    typer.echo(f"Queries Total:   {status['queries_total']}")
+    typer.echo(f"Latest Recall@K: {status['latest_recall_at_k']:.4f}")
+
+
+@app.command("vector-index-benchmark")
+def vector_index_benchmark_command(
+    top_k: Annotated[
+        int,
+        typer.Option("--top-k", help="Top-K neighbors to evaluate Recall@K on."),
+    ] = 5,
+    max_queries: Annotated[
+        int,
+        typer.Option(
+            "--max-queries", help="Maximum number of query items to benchmark."
+        ),
+    ] = 20,
+    max_probe_buckets: Annotated[
+        int,
+        typer.Option("--max-probe-buckets", help="LSH buckets probed per ANN query."),
+    ] = 6,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON ANN Recall@K benchmark report."),
+    ] = False,
+) -> None:
+    """Benchmark LSH-ANN Recall@K and latency speedup against exact cosine search."""
+    _service, idx = _get_vector_index_or_service()
+    try:
+        report = idx.evaluate_ann_recall(
+            top_k=top_k,
+            max_queries=max_queries,
+            max_probe_buckets=max_probe_buckets,
+        ).to_dict()
+    except ValueError as exc:
+        typer.secho(f"Benchmark unavailable: {exc}", fg=typer.colors.RED)
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(json.dumps(report, indent=2))
+        return
+
+    typer.secho(f"=== Hybrid ANN Recall@{report['top_k']} Benchmark ===", bold=True)
+    typer.echo(f"Queries:       {report['num_queries']}")
+    typer.echo(f"Recall@K:      {report['recall_at_k']:.4f}")
+    typer.echo(
+        f"Latency (ms):  exact={report['mean_exact_latency_ms']:.4f} | "
+        f"ann={report['mean_ann_latency_ms']:.4f} "
+        f"(speedup={report['speedup_factor']:.2f}x)"
+    )
+
+
 if __name__ == "__main__":
     app()  # pragma: no cover - CLI entry point invoked by `python -m`

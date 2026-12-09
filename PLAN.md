@@ -3,7 +3,7 @@
 This plan tracks completed phases, the current phase, and next steps.
 It is updated incrementally as phases land.
 
-## Current milestone (0.54.0) — in progress (branch `phase/201-multimodal-vector-index`)
+## Current milestone (0.54.0) — ready for review (branch `phase/201-multimodal-vector-index`, PR #55)
 
 Multi-Modal Audio/Lyrics Semantic Vector Index & Hybrid ANN Recall Evaluator.
 The 0.53.0 release delivered automated model card generation, bias & fairness auditing, and compliance export.
@@ -11,8 +11,8 @@ This milestone equips the platform with multi-modal vector fusion (collaborative
 a Multi-Modal Vector Index (`MultiModalVectorIndex`, `ModalityType`, `ModalityWeights`, `MultiModalItem`, `VectorSearchHit`, `ANNRecallBenchmark`) supporting deterministic random-hyperplane LSH bucketing, exact vs ANN retrieval, Recall@K evaluation, and JSON persistence;
 integration with `RecommenderService`, Prometheus telemetry, FastAPI `/vector-index/*` routes, operator CLI (`vector-index-status`, `vector-index-benchmark`), and Streamlit dashboard (`Vector Index & ANN`).
 
-- Phase 201 — Multi-modal vector index fusion & recall@K benchmark harness (`multimodal_index.py`, in progress).
-- Phase 202 — Hybrid ANN retrieval diagnostics, API/CLI/dashboard integration, and CI release (pending).
+- Phase 201 — Multi-modal vector index fusion & recall@K benchmark harness (`multimodal_index.py`, completed).
+- Phase 202 — Hybrid ANN retrieval diagnostics, API/CLI/dashboard integration, and CI release (completed).
 
 ## Next milestone (0.55.0) — planned
 
