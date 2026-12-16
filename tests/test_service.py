@@ -3045,3 +3045,52 @@ def test_service_vector_index_and_telemetry_integration(tmp_path: Path) -> None:
     assert f"music_recommender_vector_index_items_total {synced}" in prom_text
     assert "music_recommender_vector_index_queries_total" in prom_text
     assert "music_recommender_vector_index_ann_recall_at_k" in prom_text
+
+
+def test_service_chaos_rollback_and_telemetry_integration(tmp_path: Path) -> None:
+    from music_recommender.canary import DeploymentMode
+    from music_recommender.chaos_rollback import ChaosRollbackController
+    from music_recommender.telemetry import export_prometheus_metrics
+
+    service = create_service(tmp_path)
+    service.chaos_controller = ChaosRollbackController()
+    service.canary_router.update_policy(
+        canary_weight=0.2,
+        mode=DeploymentMode.CANARY,
+    )
+
+    registered = service.register_chaos_fault(
+        rule_id="svc-lat-1",
+        fault_type="latency_spike",
+        target_arm="canary",
+        probability=1.0,
+        latency_ms=450.0,
+        blast_radius_pct=100.0,
+    )
+    assert registered["rule_id"] == "svc-lat-1"
+
+    sim = service.simulate_chaos_blast_radius(rule_id="svc-lat-1", sample_size=50)
+    assert sim["guardrail_breached"] is True
+    assert sim["recommended_rollback"] is True
+
+    service.chaos_controller.evaluate_fault("user-1", arm="canary")
+
+    rb = service.trigger_canary_rollback_playbook(
+        playbook_id="default-latency-rollback",
+        reason="blast-radius breach",
+    )
+    assert rb["canary_rolled_back"] is True
+    assert service.canary_router.policy.mode == DeploymentMode.ROLLED_BACK
+
+    playbooks = service.list_chaos_playbooks()
+    assert len(playbooks) == 3
+
+    status = service.get_chaos_status()
+    assert status["active_rules"] == 1
+    assert status["injections_total"] == 1
+    assert status["rollbacks_executed_total"] == 1
+
+    prom_text = export_prometheus_metrics(service)
+    assert "music_recommender_chaos_active_rules 1" in prom_text
+    assert "music_recommender_chaos_injections_total 1" in prom_text
+    assert "music_recommender_chaos_rollbacks_executed_total 1" in prom_text
