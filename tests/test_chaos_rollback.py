@@ -7,6 +7,7 @@ import pytest
 from music_recommender.chaos_rollback import (
     BlastRadiusReport,
     ChaosFaultRule,
+    ChaosRollbackController,
     FaultInjectionResult,
     FaultType,
     PlaybookExecutionStatus,
@@ -138,3 +139,53 @@ def test_rollback_playbook_and_execution_record_roundtrip() -> None:
             trigger_fault_types=(FaultType.TIMEOUT,),
             max_error_rate=1.5,
         )
+
+
+def test_fault_registry_deterministic_evaluation_and_blast_radius() -> None:
+    controller = ChaosRollbackController()
+    rule = ChaosFaultRule(
+        rule_id="canary-latency-spike",
+        fault_type=FaultType.LATENCY_SPIKE,
+        target_arm="canary",
+        probability=1.0,
+        latency_ms=450.0,
+        blast_radius_pct=100.0,
+    )
+    controller.register_fault_rule(rule)
+    assert len(controller.list_fault_rules()) == 1
+
+    # Deterministic injection on canary, untouched on champion
+    res1 = controller.evaluate_fault("user-1", arm="canary")
+    res2 = controller.evaluate_fault("user-1", arm="canary")
+    assert res1.injected is True
+    assert res1.rule_id == "canary-latency-spike"
+    assert res1.added_latency_ms == 450.0
+    assert res2.injected is True
+
+    champ_res = controller.evaluate_fault("user-1", arm="champion")
+    assert champ_res.injected is False
+
+    # Blast-radius simulation detects guardrail breach
+    report = controller.simulate_blast_radius(
+        "canary-latency-spike",
+        sample_size=100,
+        baseline_p95_ms=80.0,
+        latency_threshold_ms=500.0,
+    )
+    assert report.affected_requests == 100
+    assert report.projected_p95_ms == 530.0
+    assert report.guardrail_breached is True
+    assert report.recommended_rollback is True
+
+    # Disabling rule stops injection
+    controller.set_fault_enabled("canary-latency-spike", False)
+    assert controller.evaluate_fault("user-1", arm="canary").injected is False
+    assert controller.remove_fault_rule("canary-latency-spike") is True
+    assert controller.remove_fault_rule("missing") is False
+
+    with pytest.raises(KeyError):
+        controller.set_fault_enabled("missing", True)
+    with pytest.raises(KeyError):
+        controller.simulate_blast_radius("missing")
+    with pytest.raises(ValueError, match="arm"):
+        controller.evaluate_fault("user-1", arm="invalid")
