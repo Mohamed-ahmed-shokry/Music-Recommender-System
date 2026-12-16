@@ -12,8 +12,8 @@
 - [x] Task 9: Add unit tests for rollback playbooks, auto-rollback, and JSON persistence in `tests/test_chaos_rollback.py`.
 - [x] Task 10: Wire `ChaosRollbackController` into `RecommenderService` (`src/music_recommender/service.py`) and export Prometheus metrics (`src/music_recommender/telemetry.py`).
 - [x] Task 11: Add service and telemetry integration tests in `tests/test_service.py`.
-- [ ] Task 12: Implement `/chaos/*` endpoints in `api/main.py`.
-- [ ] Task 13: Add API integration tests for `/chaos/*` in `tests/test_api.py`.
+- [x] Task 12: Implement `/chaos/*` endpoints in `api/main.py`.
+- [x] Task 13: Add API integration tests for `/chaos/*` in `tests/test_api.py`.
 - [ ] Task 14: Implement CLI commands `chaos-status`, `chaos-simulate`, and `chaos-rollback` in `src/music_recommender/cli.py`.
 - [ ] Task 15: Add CLI tests in `tests/test_cli.py`.
 - [ ] Task 16: Add `"Chaos & Rollback"` tab to `src/music_recommender/dashboard.py` and test in `tests/test_dashboard.py`.
@@ -27,7 +27,7 @@
 | AC-1: `ChaosRollbackController` registers fault rules, evaluates deterministic SHA-256 fault injection, and simulates latency/error blast radius accurately | `Passed` | `tests/test_chaos_rollback.py` |
 | AC-2: `ChaosRollbackController` manages rollback playbooks, executes automated and manual canary rollbacks integrated with `ShadowCanaryRouter`, and supports JSON state persistence | `Passed` | `tests/test_chaos_rollback.py` |
 | AC-3: `RecommenderService` exposes chaos/rollback governance methods and Prometheus exports chaos metrics | `Passed` | `tests/test_service.py` |
-| AC-4: FastAPI `/chaos/*` endpoints validate payloads, register faults, run blast-radius simulations, list playbooks, and execute rollbacks | `Pending` | `tests/test_api.py` |
+| AC-4: FastAPI `/chaos/*` endpoints validate payloads, register faults, run blast-radius simulations, list playbooks, and execute rollbacks | `Passed` | `tests/test_api.py` |
 | AC-5: CLI commands `chaos-status`, `chaos-simulate`, and `chaos-rollback` execute cleanly in text and `--json` modes | `Pending` | `tests/test_cli.py` |
 | AC-6: Streamlit dashboard renders `"Chaos & Rollback"` tab cleanly without errors | `Pending` | `tests/test_dashboard.py` |
 | AC-7: All local CI-parity checks and remote CI workflow runs pass 100% | `Pending` | Local CI checks + GitHub Actions CI |
