@@ -2,14 +2,14 @@
 
 ## 1. Micro-Task Checklist
 - [x] Task 1: Define Phase 203 & 204 roadmap in `docs/ROADMAP.md`, update `PLAN.md`, and initialize `docs/PROGRESS.md`.
-- [ ] Task 2: Implement chaos enums (`FaultType`, `RollbackActionType`, `PlaybookExecutionStatus`) and fault models (`ChaosFaultRule`, `FaultInjectionResult`, `BlastRadiusReport`) in `src/music_recommender/chaos_rollback.py`.
-- [ ] Task 3: Add unit tests for chaos enums and fault/blast-radius models in `tests/test_chaos_rollback.py`.
-- [ ] Task 4: Implement playbook models (`RollbackPlaybookStep`, `RollbackPlaybook`, `RollbackExecutionRecord`) in `src/music_recommender/chaos_rollback.py`.
-- [ ] Task 5: Add unit tests for playbook and execution record models in `tests/test_chaos_rollback.py`.
-- [ ] Task 6: Implement `ChaosRollbackController` fault registry, deterministic SHA-256 injection, and blast-radius simulation in `src/music_recommender/chaos_rollback.py`.
-- [ ] Task 7: Add unit tests for fault registry, deterministic injection, and blast-radius simulation in `tests/test_chaos_rollback.py`.
-- [ ] Task 8: Implement `ChaosRollbackController` rollback playbooks, `ShadowCanaryRouter` integration, auto-rollback triggers, JSON persistence, and global accessors in `src/music_recommender/chaos_rollback.py`.
-- [ ] Task 9: Add unit tests for rollback playbooks, auto-rollback, and JSON persistence in `tests/test_chaos_rollback.py`.
+- [x] Task 2: Implement chaos enums (`FaultType`, `RollbackActionType`, `PlaybookExecutionStatus`) and fault models (`ChaosFaultRule`, `FaultInjectionResult`, `BlastRadiusReport`) in `src/music_recommender/chaos_rollback.py`.
+- [x] Task 3: Add unit tests for chaos enums and fault/blast-radius models in `tests/test_chaos_rollback.py`.
+- [x] Task 4: Implement playbook models (`RollbackPlaybookStep`, `RollbackPlaybook`, `RollbackExecutionRecord`) in `src/music_recommender/chaos_rollback.py`.
+- [x] Task 5: Add unit tests for playbook and execution record models in `tests/test_chaos_rollback.py`.
+- [x] Task 6: Implement `ChaosRollbackController` fault registry, deterministic SHA-256 injection, and blast-radius simulation in `src/music_recommender/chaos_rollback.py`.
+- [x] Task 7: Add unit tests for fault registry, deterministic injection, and blast-radius simulation in `tests/test_chaos_rollback.py`.
+- [x] Task 8: Implement `ChaosRollbackController` rollback playbooks, `ShadowCanaryRouter` integration, auto-rollback triggers, JSON persistence, and global accessors in `src/music_recommender/chaos_rollback.py`.
+- [x] Task 9: Add unit tests for rollback playbooks, auto-rollback, and JSON persistence in `tests/test_chaos_rollback.py`.
 - [ ] Task 10: Wire `ChaosRollbackController` into `RecommenderService` (`src/music_recommender/service.py`) and export Prometheus metrics (`src/music_recommender/telemetry.py`).
 - [ ] Task 11: Add service and telemetry integration tests in `tests/test_service.py`.
 - [ ] Task 12: Implement `/chaos/*` endpoints in `api/main.py`.
@@ -24,8 +24,8 @@
 ## 2. Acceptance Criteria Tracking
 | Criterion | Status | Verification Evidence |
 | :--- | :---: | :--- |
-| AC-1: `ChaosRollbackController` registers fault rules, evaluates deterministic SHA-256 fault injection, and simulates latency/error blast radius accurately | `Pending` | `tests/test_chaos_rollback.py` |
-| AC-2: `ChaosRollbackController` manages rollback playbooks, executes automated and manual canary rollbacks integrated with `ShadowCanaryRouter`, and supports JSON state persistence | `Pending` | `tests/test_chaos_rollback.py` |
+| AC-1: `ChaosRollbackController` registers fault rules, evaluates deterministic SHA-256 fault injection, and simulates latency/error blast radius accurately | `Passed` | `tests/test_chaos_rollback.py` |
+| AC-2: `ChaosRollbackController` manages rollback playbooks, executes automated and manual canary rollbacks integrated with `ShadowCanaryRouter`, and supports JSON state persistence | `Passed` | `tests/test_chaos_rollback.py` |
 | AC-3: `RecommenderService` exposes chaos/rollback governance methods and Prometheus exports chaos metrics | `Pending` | `tests/test_service.py` |
 | AC-4: FastAPI `/chaos/*` endpoints validate payloads, register faults, run blast-radius simulations, list playbooks, and execute rollbacks | `Pending` | `tests/test_api.py` |
 | AC-5: CLI commands `chaos-status`, `chaos-simulate`, and `chaos-rollback` execute cleanly in text and `--json` modes | `Pending` | `tests/test_cli.py` |
