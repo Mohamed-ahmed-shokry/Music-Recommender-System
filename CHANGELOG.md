@@ -5,6 +5,20 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.55.0] - 2026-12-16
+
+### Added
+
+- **Chaos Fault-Injection Controller & Blast-Radius Simulator (Phase 203):**
+  - Implemented `ChaosRollbackController` in `src/music_recommender/chaos_rollback.py` with `FaultType`, `RollbackActionType`, `PlaybookExecutionStatus`, `ChaosFaultRule`, `FaultInjectionResult`, and `BlastRadiusReport`.
+  - Added deterministic SHA-256 fault bucketing (`evaluate_fault()`), latency/error blast-radius simulation (`simulate_blast_radius()`), and JSON state snapshot persistence (`export_state()`, `import_state()`, `save_state()`, `load_state()`).
+
+- **Automated Canary Rollback Playbooks, Telemetry & Operator Controls (Phase 204):**
+  - Implemented `RollbackPlaybookStep`, `RollbackPlaybook`, `RollbackExecutionRecord`, built-in default rollback playbooks, manual execution (`trigger_rollback()`), and threshold-based automatic rollback (`evaluate_and_auto_rollback()`) linked directly to `ShadowCanaryRouter.rollback()`.
+  - Integrated `ChaosRollbackController` into `RecommenderService` and Prometheus exposition (`music_recommender_chaos_active_rules`, `music_recommender_chaos_injections_total`, `music_recommender_chaos_rollbacks_executed_total`).
+  - Added FastAPI routes `GET /chaos/status`, `GET /chaos/playbooks`, `POST /chaos/faults`, `POST /chaos/simulate`, and `POST /chaos/rollback`.
+  - Added operator CLI commands `music-recommender chaos-status`, `music-recommender chaos-simulate`, and `music-recommender chaos-rollback`, plus the `"Chaos & Rollback"` Streamlit dashboard tab.
+
 ## [0.54.0] - 2026-12-07
 
 ### Added

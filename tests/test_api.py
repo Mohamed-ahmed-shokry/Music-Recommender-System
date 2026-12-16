@@ -4268,3 +4268,102 @@ def test_vector_index_api_endpoints() -> None:
         assert res_status.json()["benchmarks_total"] == 1
     finally:
         api_main.service = original_service
+
+
+def test_chaos_rollback_api_endpoints() -> None:
+    from music_recommender.canary import DeploymentMode, get_global_canary_router
+    from music_recommender.chaos_rollback import reset_chaos_controller
+
+    original_service = api_main.service
+    reset_chaos_controller()
+    router = get_global_canary_router()
+    router.update_policy(canary_weight=0.25, mode=DeploymentMode.CANARY)
+    api_main.service = None
+    try:
+        client = TestClient(api_main.app)
+
+        # 1. List built-in playbooks
+        res_pb = client.get("/chaos/playbooks")
+        assert res_pb.status_code == 200
+        assert res_pb.json()["count"] == 3
+
+        # 2. Register chaos fault rule
+        res_fault = client.post(
+            "/chaos/faults",
+            json={
+                "rule_id": "api-lat-rule",
+                "fault_type": "latency_spike",
+                "target_arm": "canary",
+                "probability": 1.0,
+                "latency_ms": 460.0,
+                "blast_radius_pct": 100.0,
+            },
+        )
+        assert res_fault.status_code == 200
+        assert res_fault.json()["rule_id"] == "api-lat-rule"
+
+        # 3. Validation error (invalid fault_type / extra field)
+        assert (
+            client.post(
+                "/chaos/faults",
+                json={"rule_id": "bad", "fault_type": "invalid_type"},
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                "/chaos/rollback",
+                json={
+                    "playbook_id": "default-latency-rollback",
+                    "reason": "test",
+                    "extra": True,
+                },
+            ).status_code
+            == 422
+        )
+
+        # 4. Simulate blast radius
+        res_sim = client.post(
+            "/chaos/simulate",
+            json={"rule_id": "api-lat-rule", "sample_size": 50},
+        )
+        assert res_sim.status_code == 200
+        assert res_sim.json()["guardrail_breached"] is True
+        assert res_sim.json()["recommended_rollback"] is True
+
+        # 5. Missing rule/playbook -> 404
+        assert (
+            client.post(
+                "/chaos/simulate",
+                json={"rule_id": "missing-rule"},
+            ).status_code
+            == 404
+        )
+        assert (
+            client.post(
+                "/chaos/rollback",
+                json={"playbook_id": "missing-pb", "reason": "test"},
+            ).status_code
+            == 404
+        )
+
+        # 6. Execute rollback playbook
+        res_rb = client.post(
+            "/chaos/rollback",
+            json={
+                "playbook_id": "default-latency-rollback",
+                "reason": "p95 latency exceeded 500ms",
+                "dry_run": False,
+            },
+        )
+        assert res_rb.status_code == 200
+        assert res_rb.json()["canary_rolled_back"] is True
+        assert router.policy.mode == DeploymentMode.ROLLED_BACK
+
+        # 7. Status check
+        res_status = client.get("/chaos/status")
+        assert res_status.status_code == 200
+        assert res_status.json()["active_rules"] == 1
+        assert res_status.json()["rollbacks_executed_total"] == 1
+    finally:
+        api_main.service = original_service

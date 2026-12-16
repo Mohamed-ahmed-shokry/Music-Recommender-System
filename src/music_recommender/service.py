@@ -78,6 +78,12 @@ from music_recommender.canary import (
     ShadowCanaryRouter,
     get_global_canary_router,
 )
+from music_recommender.chaos_rollback import (
+    ChaosFaultRule,
+    ChaosRollbackController,
+    FaultType,
+    get_chaos_controller,
+)
 from music_recommender.cold_start_transfer import (
     ColdStartTransferEngine,
     ExternalArtistProfile,
@@ -263,6 +269,7 @@ class RecommenderService:
         cost_engine: CostAttributionEngine | None = None,
         model_card_engine: ModelCardFairnessEngine | None = None,
         vector_index: MultiModalVectorIndex | None = None,
+        chaos_controller: ChaosRollbackController | None = None,
     ) -> None:
         self.artifact = artifact
         self.cold_start_policy = cold_start_policy
@@ -670,6 +677,10 @@ class RecommenderService:
             self.vector_index = get_global_vector_index()
         if self.vector_index.item_count == 0 and self.artifact is not None:
             self.vector_index.sync_from_artifact(self.artifact)
+        if chaos_controller is not None:
+            self.chaos_controller = chaos_controller
+        else:
+            self.chaos_controller = get_chaos_controller()
 
     def _register_default_remediation_handlers(self) -> None:
         """Register built-in self-healing remediation handlers and fallback rules."""
@@ -2189,6 +2200,114 @@ class RecommenderService:
             max_queries=max_queries,
             max_probe_buckets=max_probe_buckets,
         ).to_dict()
+
+    def get_chaos_status(self) -> dict[str, Any]:
+        """Return chaos fault-injection and canary rollback playbook status."""
+        return self.chaos_controller.get_status()
+
+    def list_chaos_playbooks(self) -> list[dict[str, Any]]:
+        """Return all registered automated canary rollback playbooks."""
+        return [pb.to_dict() for pb in self.chaos_controller.list_playbooks()]
+
+    def register_chaos_fault(
+        self,
+        *,
+        rule_id: str,
+        fault_type: str,
+        target_arm: str = "canary",
+        probability: float = 0.25,
+        latency_ms: float = 0.0,
+        error_rate_boost: float = 0.0,
+        blast_radius_pct: float = 10.0,
+        enabled: bool = True,
+        description: str = "",
+    ) -> dict[str, Any]:
+        """Register or update a deterministic chaos fault-injection rule."""
+        rule = ChaosFaultRule(
+            rule_id=rule_id,
+            fault_type=FaultType(fault_type),
+            target_arm=target_arm,
+            probability=probability,
+            latency_ms=latency_ms,
+            error_rate_boost=error_rate_boost,
+            blast_radius_pct=blast_radius_pct,
+            enabled=enabled,
+            description=description,
+        )
+        return self.chaos_controller.register_fault_rule(rule).to_dict()
+
+    def simulate_chaos_blast_radius(
+        self,
+        *,
+        rule_id: str | None = None,
+        fault_type: str = "latency_spike",
+        target_arm: str = "canary",
+        probability: float = 0.25,
+        latency_ms: float = 250.0,
+        error_rate_boost: float = 0.0,
+        blast_radius_pct: float = 20.0,
+        sample_size: int = 200,
+        baseline_error_rate: float = 0.01,
+        baseline_p95_ms: float = 80.0,
+        error_threshold: float = 0.05,
+        latency_threshold_ms: float = 500.0,
+    ) -> dict[str, Any]:
+        """Simulate latency and error blast radius for a registered or ad-hoc rule."""
+        target: ChaosFaultRule | str
+        if rule_id is not None:
+            target = rule_id
+        else:
+            target = ChaosFaultRule(
+                rule_id="adhoc-simulation",
+                fault_type=FaultType(fault_type),
+                target_arm=target_arm,
+                probability=probability,
+                latency_ms=latency_ms,
+                error_rate_boost=error_rate_boost,
+                blast_radius_pct=blast_radius_pct,
+            )
+        return self.chaos_controller.simulate_blast_radius(
+            target,
+            sample_size=sample_size,
+            baseline_error_rate=baseline_error_rate,
+            baseline_p95_ms=baseline_p95_ms,
+            error_threshold=error_threshold,
+            latency_threshold_ms=latency_threshold_ms,
+        ).to_dict()
+
+    def trigger_canary_rollback_playbook(
+        self,
+        *,
+        playbook_id: str,
+        reason: str,
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        """Execute a canary rollback playbook wired to the service's canary router."""
+        return self.chaos_controller.trigger_rollback(
+            playbook_id,
+            reason=reason,
+            canary_router=self.canary_router,
+            dry_run=dry_run,
+        ).to_dict()
+
+    def evaluate_auto_rollback(
+        self,
+        *,
+        error_rate: float,
+        p95_latency_ms: float,
+        fault_type: str | None = None,
+        dry_run: bool = False,
+    ) -> dict[str, Any] | None:
+        """Evaluate metrics against rollback playbooks and trigger canary rollback."""
+        ft = FaultType(fault_type) if fault_type is not None else None
+        record = self.chaos_controller.evaluate_and_auto_rollback(
+            error_rate=error_rate,
+            p95_latency_ms=p95_latency_ms,
+            fault_type=ft,
+            canary_router=self.canary_router,
+            dry_run=dry_run,
+        )
+        return record.to_dict() if record is not None else None
 
     def record_request(
         self,

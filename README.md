@@ -1232,6 +1232,14 @@ Threshold alerts over the metrics above are declared once in `music_recommender.
     uv run music-recommender vector-index-benchmark --top-k 5        # run hybrid ANN Recall@K benchmark
     ```
 
+25. **Automated Canary Rollback Playbooks & Chaos Fault-Injection Harness** — Simulate latency/error blast radius and execute automated or manual canary rollback playbooks:
+
+    ```bash
+    uv run music-recommender chaos-status                            # inspect active fault rules and rollback runs
+    uv run music-recommender chaos-simulate --fault-type latency_spike --latency-ms 450
+    uv run music-recommender chaos-rollback --playbook-id default-latency-rollback --dry-run
+    ```
+
 ## API Reference
 
 Train before starting the API:
@@ -1363,6 +1371,11 @@ uv run uvicorn api.main:app --reload
 | `GET` | `/vector-index/status` | Return multi-modal vector index and LSH-ANN benchmark status |
 | `POST` | `/vector-index/search` | Search similar items via LSH-ANN or exact multi-modal cosine search |
 | `POST` | `/vector-index/benchmark` | Evaluate LSH-ANN Recall@K and speedup against exact search |
+| `GET` | `/chaos/status` | Return active chaos fault rules, injection counters, and rollback history |
+| `GET` | `/chaos/playbooks` | List registered automated canary rollback playbooks |
+| `POST` | `/chaos/faults` | Register or update a deterministic chaos fault-injection rule |
+| `POST` | `/chaos/simulate` | Simulate latency and error-rate blast radius for a fault scenario |
+| `POST` | `/chaos/rollback` | Execute a canary rollback playbook (supports `dry_run`) |
 
 Example requests:
 

@@ -1911,6 +1911,30 @@ def _render_vector_index_tab(service: RecommenderService) -> None:
     )
 
 
+def _render_chaos_rollback_tab(service: RecommenderService) -> None:
+    """Render chaos fault-injection rules and automated canary rollback telemetry."""
+    st.subheader("Chaos Fault-Injection & Rollback Playbooks")
+    st.caption(
+        "Monitor active fault-injection rules, simulated blast radius, "
+        "and automated canary rollback playbook executions."
+    )
+    if not hasattr(service, "get_chaos_status"):
+        st.info("Chaos rollback telemetry is unavailable for this service.")
+        return
+
+    status = service.get_chaos_status()
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Active Fault Rules", int(status.get("active_rules", 0)))
+    col2.metric("Fault Injections", int(status.get("injections_total", 0)))
+    col3.metric("Rollback Playbooks", int(status.get("playbooks_registered", 0)))
+    col4.metric("Rollbacks Executed", int(status.get("rollbacks_executed_total", 0)))
+    st.caption(
+        f"Total Rules: {status.get('total_rules', 0)} | "
+        f"Total Evaluations: {status.get('evaluations_total', 0)} | "
+        f"Total Playbook Runs: {status.get('executions_total', 0)}"
+    )
+
+
 def render_dashboard(service: RecommenderService) -> None:
     """Render the dashboard using an already loaded recommender service."""
     health = service.health()
@@ -2152,6 +2176,7 @@ def render_dashboard(service: RecommenderService) -> None:
             "Cost & Capacity",
             "Model Card & Fairness",
             "Vector Index & ANN",
+            "Chaos & Rollback",
         ]
     )
     with tabs[0]:
@@ -2209,6 +2234,8 @@ def render_dashboard(service: RecommenderService) -> None:
         _render_model_card_tab(service)
     with tabs[20]:
         _render_vector_index_tab(service)
+    with tabs[21]:
+        _render_chaos_rollback_tab(service)
 
 
 def main() -> None:

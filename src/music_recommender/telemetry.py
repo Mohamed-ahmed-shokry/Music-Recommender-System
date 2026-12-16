@@ -1090,6 +1090,48 @@ def collect_service_metric_families(
             )
             families.append(recall_fam)
 
+    # 17. Chaos Fault-Injection & Canary Rollback Playbook Metrics
+    chaos_ctrl = (
+        getattr(service, "chaos_controller", None) if service is not None else None
+    )
+    if chaos_ctrl is not None and hasattr(chaos_ctrl, "get_status"):
+        with contextlib.suppress(Exception):
+            c_status = chaos_ctrl.get_status()
+            c_labels = dict(custom_labels) if custom_labels else {}
+
+            active_rules_fam = MetricFamily(
+                name="music_recommender_chaos_active_rules",
+                help_text="Number of currently enabled chaos fault-injection rules.",
+                metric_type=MetricType.GAUGE,
+            )
+            active_rules_fam.add_sample(
+                value=int(c_status.get("active_rules", 0)),
+                labels=c_labels,
+            )
+            families.append(active_rules_fam)
+
+            injections_fam = MetricFamily(
+                name="music_recommender_chaos_injections_total",
+                help_text="Total chaos faults injected across evaluated requests.",
+                metric_type=MetricType.COUNTER,
+            )
+            injections_fam.add_sample(
+                value=int(c_status.get("injections_total", 0)),
+                labels=c_labels,
+            )
+            families.append(injections_fam)
+
+            rollbacks_fam = MetricFamily(
+                name="music_recommender_chaos_rollbacks_executed_total",
+                help_text="Total canary rollback playbooks executed.",
+                metric_type=MetricType.COUNTER,
+            )
+            rollbacks_fam.add_sample(
+                value=int(c_status.get("rollbacks_executed_total", 0)),
+                labels=c_labels,
+            )
+            families.append(rollbacks_fam)
+
     return families
 
 

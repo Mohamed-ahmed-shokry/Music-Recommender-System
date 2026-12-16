@@ -20,6 +20,7 @@ from music_recommender.dashboard import (
 class FakeDashboardService:
     def __init__(self) -> None:
         from music_recommender.canary import ShadowCanaryRouter
+        from music_recommender.chaos_rollback import ChaosRollbackController
         from music_recommender.cold_start_transfer import ColdStartTransferEngine
         from music_recommender.cost_attribution import CostAttributionEngine
         from music_recommender.explainability import ExplainabilityEngine
@@ -55,6 +56,7 @@ class FakeDashboardService:
         self.cost_engine = CostAttributionEngine()
         self.model_card_engine = ModelCardFairnessEngine()
         self.vector_index = MultiModalVectorIndex()
+        self.chaos_controller = ChaosRollbackController()
         self.context_features: tuple[str, ...] = (
             "log_plays",
             "log_unique_artists",
@@ -519,6 +521,9 @@ class FakeDashboardService:
     def get_vector_index_status(self) -> dict[str, Any]:
         return self.vector_index.get_status()
 
+    def get_chaos_status(self) -> dict[str, Any]:
+        return self.chaos_controller.get_status()
+
     def browse_artists(
         self,
         *,
@@ -907,6 +912,7 @@ def test_dashboard_renders_all_product_workflows() -> None:
         "Cost & Capacity",
         "Model Card & Fairness",
         "Vector Index & ANN",
+        "Chaos & Rollback",
     ]
     assert [metric.label for metric in app.metric] == [
         "Listeners",
@@ -964,6 +970,10 @@ def test_dashboard_renders_all_product_workflows() -> None:
         "ANN Queries",
         "Latest Recall@K",
         "LSH Buckets",
+        "Active Fault Rules",
+        "Fault Injections",
+        "Rollback Playbooks",
+        "Rollbacks Executed",
     ]
 
 
@@ -1628,6 +1638,7 @@ def test_dashboard_entrypoint_renders_with_valid_artifact(
         "Cost & Capacity",
         "Model Card & Fairness",
         "Vector Index & ANN",
+        "Chaos & Rollback",
     ]
 
 
@@ -2462,3 +2473,31 @@ def test_dashboard_vector_index_tab_rendering() -> None:
         "Multi-Modal Semantic Vector Index & ANN" in s.value for s in app.subheader
     )
     assert any("Vector Index & ANN" in str(tab.label) for tab in app.tabs)
+
+
+def test_dashboard_chaos_rollback_tab_rendering() -> None:
+    from music_recommender.chaos_rollback import ChaosFaultRule, FaultType
+
+    service = FakeDashboardService()
+    service.chaos_controller.register_fault_rule(
+        ChaosFaultRule(
+            rule_id="dash-lat",
+            fault_type=FaultType.LATENCY_SPIKE,
+            probability=1.0,
+            latency_ms=300.0,
+            blast_radius_pct=100.0,
+        )
+    )
+    service.chaos_controller.evaluate_fault("u1", arm="canary")
+
+    app = AppTest.from_function(
+        dashboard_script,
+        args=(service,),
+        default_timeout=10,
+    ).run()
+
+    assert not app.exception
+    assert any(
+        "Chaos Fault-Injection & Rollback Playbooks" in s.value for s in app.subheader
+    )
+    assert any("Chaos & Rollback" in str(tab.label) for tab in app.tabs)

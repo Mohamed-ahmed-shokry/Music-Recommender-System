@@ -1,3 +1,63 @@
+# Milestone 0.55.0 Roadmap — Phase 203 & 204
+
+## Phase 203 & 204: Automated Canary Rollback Playbooks & Chaos Fault-Injection Harness (0.55.0)
+
+### 1. Objective
+Equip the recommendation platform with a deterministic chaos fault-injection harness, blast-radius simulator, and automated canary rollback playbooks:
+1. A **Chaos & Rollback Controller** (`ChaosRollbackController`, `FaultType`, `RollbackActionType`, `PlaybookExecutionStatus`, `ChaosFaultRule`, `FaultInjectionResult`, `BlastRadiusReport`, `RollbackPlaybookStep`, `RollbackPlaybook`, `RollbackExecutionRecord`) supporting deterministic SHA-256 fault injection across latency spikes, error bursts, timeouts, degraded fallbacks, and dependency outages, plus blast-radius simulation and threshold-triggered canary rollback playbooks.
+2. **Auditability & Persistence** tracking active fault rules, total fault injections, executed rollback playbooks, canary rollback linkage, and JSON state snapshot persistence.
+3. Integration with `RecommenderService`, `ShadowCanaryRouter`, Prometheus telemetry (`telemetry.py`), FastAPI `/chaos/*` routes, operator CLI (`chaos-status`, `chaos-simulate`, `chaos-rollback`), and Streamlit dashboard (`Chaos & Rollback`), releasing Milestone 0.55.0 with 100% green CI.
+
+### 2. Scope
+1. **Chaos & Rollback Engine (`src/music_recommender/chaos_rollback.py`)**: `FaultType`, `RollbackActionType`, `PlaybookExecutionStatus`, `ChaosFaultRule`, `FaultInjectionResult`, `BlastRadiusReport`, `RollbackPlaybookStep`, `RollbackPlaybook`, `RollbackExecutionRecord`, `ChaosRollbackController`.
+2. **Service & Telemetry (`src/music_recommender/service.py`, `telemetry.py`)**: Wire `self.chaos_controller` and export `music_recommender_chaos_active_rules`, `music_recommender_chaos_injections_total`, `music_recommender_chaos_rollbacks_executed_total`.
+3. **FastAPI Endpoints (`api/main.py`)**: `GET /chaos/status`, `POST /chaos/faults`, `POST /chaos/simulate`, `POST /chaos/rollback`, `GET /chaos/playbooks`.
+4. **CLI & Dashboard (`cli.py`, `dashboard.py`)**: `chaos-status`, `chaos-simulate`, `chaos-rollback`, and `"Chaos & Rollback"` Streamlit tab.
+5. **Tests, Docs & Release 0.55.0**: Tests across `tests/test_chaos_rollback.py`, `tests/test_service.py`, `tests/test_api.py`, `tests/test_cli.py`, `tests/test_dashboard.py`, plus `README.md`, `CHANGELOG.md`, `PLAN.md`, `docs/PROGRESS.md`, and `pyproject.toml` (`0.55.0`).
+
+### 3. Acceptance Criteria
+- [ ] AC-1: `ChaosRollbackController` registers fault rules, evaluates deterministic SHA-256 fault injection, and simulates latency/error blast radius accurately.
+- [ ] AC-2: `ChaosRollbackController` manages rollback playbooks, executes automated and manual canary rollbacks integrated with `ShadowCanaryRouter`, and supports JSON state persistence.
+- [ ] AC-3: `RecommenderService` exposes chaos/rollback governance methods and Prometheus exports chaos metrics.
+- [ ] AC-4: FastAPI `/chaos/*` endpoints validate payloads, register faults, run blast-radius simulations, list playbooks, and execute rollbacks.
+- [ ] AC-5: CLI commands `chaos-status`, `chaos-simulate`, and `chaos-rollback` execute cleanly in text and `--json` modes.
+- [ ] AC-6: Streamlit dashboard renders the `"Chaos & Rollback"` tab cleanly without errors.
+- [ ] AC-7: All local CI-parity checks and remote CI workflow runs pass 100%.
+
+### 4. Validation & CI Plan
+- `uv run ruff format --check .`
+- `uv run ruff check .`
+- `uv run mypy`
+- `uv run --extra dashboard --extra tracking --extra spotify pytest --cov`
+- `uv build`
+- Remote GitHub Actions CI (`ci.yml`: `quality` and `container` jobs) 100% green on PR branch.
+
+### 5. Exclusions
+- External Kubernetes Chaos Mesh / LitmusChaos CRD orchestration is deferred; deterministic fault injection, blast-radius simulation, and canary rollback playbooks execute in-process with JSON state persistence.
+
+### 6. Micro-Task Breakdown
+1. Define Milestone 0.55.0 roadmap in `docs/ROADMAP.md`, update `PLAN.md`, and initialize `docs/PROGRESS.md`.
+2. Implement enums (`FaultType`, `RollbackActionType`, `PlaybookExecutionStatus`) and fault dataclasses (`ChaosFaultRule`, `FaultInjectionResult`, `BlastRadiusReport`) in `src/music_recommender/chaos_rollback.py`.
+3. Add unit tests for chaos enums and fault/blast-radius models in `tests/test_chaos_rollback.py`.
+4. Implement playbook dataclasses (`RollbackPlaybookStep`, `RollbackPlaybook`, `RollbackExecutionRecord`) in `src/music_recommender/chaos_rollback.py`.
+5. Add unit tests for playbook and execution record models in `tests/test_chaos_rollback.py`.
+6. Implement `ChaosRollbackController` fault registry, deterministic evaluation, and blast-radius simulation in `src/music_recommender/chaos_rollback.py`.
+7. Add unit tests for fault registry, deterministic injection, and blast-radius simulation in `tests/test_chaos_rollback.py`.
+8. Implement `ChaosRollbackController` playbook execution, auto-rollback triggers, JSON persistence, and global accessors in `src/music_recommender/chaos_rollback.py`.
+9. Add unit tests for rollback playbooks, `ShadowCanaryRouter` integration, auto-rollback, and JSON persistence in `tests/test_chaos_rollback.py`.
+10. Wire `ChaosRollbackController` into `RecommenderService` (`src/music_recommender/service.py`).
+11. Export Prometheus chaos metrics in `src/music_recommender/telemetry.py`.
+12. Add service and telemetry integration tests in `tests/test_service.py`.
+13. Add FastAPI Pydantic schemas and `/chaos/*` endpoints in `api/main.py`.
+14. Add API integration tests for `/chaos/*` in `tests/test_api.py`.
+15. Add CLI commands `chaos-status`, `chaos-simulate`, and `chaos-rollback` in `src/music_recommender/cli.py`.
+16. Add CLI tests in `tests/test_cli.py`.
+17. Add `"Chaos & Rollback"` tab to `src/music_recommender/dashboard.py` and update `tests/test_dashboard.py`.
+18. Update `README.md`, `CHANGELOG.md`, `PLAN.md`, `docs/PROGRESS.md`, bump version to `0.55.0` in `pyproject.toml`, run `uv lock` and `uv build`.
+19. Run full local CI-parity checks, push, open Draft PR, and verify remote CI is 100% green.
+
+---
+
 # Milestone 0.54.0 Roadmap — Phase 201 & 202
 
 ## Phase 201 & 202: Multi-Modal Audio/Lyrics Semantic Vector Index & Hybrid ANN Recall Evaluator (0.54.0)
