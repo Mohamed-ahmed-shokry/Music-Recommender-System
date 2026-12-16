@@ -3,7 +3,7 @@
 This plan tracks completed phases, the current phase, and next steps.
 It is updated incrementally as phases land.
 
-## Current milestone (0.55.0) — in progress (branch `phase/203-chaos-rollback-playbooks`)
+## Current milestone (0.55.0) — ready for review (branch `phase/203-chaos-rollback-playbooks`, PR #57)
 
 Automated Canary Rollback Playbooks & Chaos Fault-Injection Harness.
 The 0.54.0 release delivered a multi-modal audio/lyrics semantic vector index and hybrid ANN Recall@K evaluator.
@@ -11,8 +11,8 @@ This milestone equips the platform with a deterministic chaos fault-injection ha
 a Chaos & Rollback Controller (`ChaosRollbackController`, `FaultType`, `RollbackActionType`, `PlaybookExecutionStatus`, `ChaosFaultRule`, `FaultInjectionResult`, `BlastRadiusReport`, `RollbackPlaybookStep`, `RollbackPlaybook`, `RollbackExecutionRecord`) supporting deterministic SHA-256 fault injection, latency/error blast-radius simulation, threshold-triggered canary rollback playbooks integrated with `ShadowCanaryRouter`, and JSON state persistence;
 integration with `RecommenderService`, Prometheus telemetry, FastAPI `/chaos/*` routes, operator CLI (`chaos-status`, `chaos-simulate`, `chaos-rollback`), and Streamlit dashboard (`Chaos & Rollback`).
 
-- Phase 203 — Fault-injection chaos controller & latency/error blast-radius simulator (`chaos_rollback.py`, in progress).
-- Phase 204 — Automated canary rollback triggers, API/CLI/dashboard integration, and CI release (pending).
+- Phase 203 — Fault-injection chaos controller & latency/error blast-radius simulator (`chaos_rollback.py`, completed).
+- Phase 204 — Automated canary rollback triggers, API/CLI/dashboard integration, and CI release (completed).
 
 ## Next milestone (0.56.0) — planned
 
