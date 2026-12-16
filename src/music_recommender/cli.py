@@ -7155,5 +7155,43 @@ def vector_index_benchmark_command(
     )
 
 
+def _get_chaos_controller_or_service() -> tuple[Any | None, Any]:
+    from music_recommender.chaos_rollback import get_chaos_controller
+
+    service: RecommenderService | None = None
+    try:
+        service = RecommenderService.from_artifacts()
+    except Exception as exc:
+        logger.debug("RecommenderService unavailable: %s", exc)
+
+    if service is not None:
+        return service, service.chaos_controller
+    return None, get_chaos_controller()
+
+
+@app.command("chaos-status")
+def chaos_status_command(
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON chaos and rollback status."),
+    ] = False,
+) -> None:
+    """Display chaos fault-injection rules and canary rollback playbook status."""
+    _service, controller = _get_chaos_controller_or_service()
+    status = controller.get_status()
+    if as_json:
+        typer.echo(json.dumps(status, indent=2))
+        return
+
+    typer.secho("=== Chaos Fault-Injection & Rollback Status ===", bold=True)
+    typer.echo(
+        f"Fault Rules:     {status['active_rules']} active / "
+        f"{status['total_rules']} total"
+    )
+    typer.echo(f"Injections:      {status['injections_total']}")
+    typer.echo(f"Playbooks:       {status['playbooks_registered']}")
+    typer.echo(f"Rollbacks Run:   {status['rollbacks_executed_total']}")
+
+
 if __name__ == "__main__":
     app()  # pragma: no cover - CLI entry point invoked by `python -m`
