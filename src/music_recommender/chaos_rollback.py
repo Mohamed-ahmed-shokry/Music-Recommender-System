@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
@@ -100,3 +100,67 @@ class ChaosFaultRule:
             enabled=bool(payload.get("enabled", True)),
             description=str(payload.get("description", "")),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class FaultInjectionResult:
+    """Outcome of evaluating chaos fault rules for a single entity request."""
+
+    rule_id: str | None
+    entity_id: str
+    arm: str
+    injected: bool
+    fault_type: FaultType | None = None
+    added_latency_ms: float = 0.0
+    simulated_error: bool = False
+    evaluated_at: str = field(default_factory=_utc_now_iso)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize fault injection result to a JSON-compatible dictionary."""
+        return {
+            "rule_id": self.rule_id,
+            "entity_id": self.entity_id,
+            "arm": self.arm,
+            "injected": self.injected,
+            "fault_type": self.fault_type.value if self.fault_type else None,
+            "added_latency_ms": round(self.added_latency_ms, 3),
+            "simulated_error": self.simulated_error,
+            "evaluated_at": self.evaluated_at,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class BlastRadiusReport:
+    """Projected latency and error-rate impact of a chaos fault rule."""
+
+    rule_id: str
+    fault_type: FaultType
+    target_arm: str
+    simulated_requests: int
+    affected_requests: int
+    affected_pct: float
+    baseline_error_rate: float
+    projected_error_rate: float
+    baseline_p95_ms: float
+    projected_p95_ms: float
+    guardrail_breached: bool
+    recommended_rollback: bool
+    simulated_at: str = field(default_factory=_utc_now_iso)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize blast-radius simulation report to a dictionary."""
+        return {
+            "rule_id": self.rule_id,
+            "fault_type": self.fault_type.value,
+            "target_arm": self.target_arm,
+            "simulated_requests": self.simulated_requests,
+            "affected_requests": self.affected_requests,
+            "affected_pct": round(self.affected_pct, 3),
+            "baseline_error_rate": round(self.baseline_error_rate, 6),
+            "projected_error_rate": round(self.projected_error_rate, 6),
+            "baseline_p95_ms": round(self.baseline_p95_ms, 3),
+            "projected_p95_ms": round(self.projected_p95_ms, 3),
+            "guardrail_breached": self.guardrail_breached,
+            "recommended_rollback": self.recommended_rollback,
+            "simulated_at": self.simulated_at,
+        }
