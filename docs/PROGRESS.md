@@ -14,8 +14,8 @@
 - [x] Task 11: Add service and telemetry integration tests in `tests/test_service.py`.
 - [x] Task 12: Implement `/chaos/*` endpoints in `api/main.py`.
 - [x] Task 13: Add API integration tests for `/chaos/*` in `tests/test_api.py`.
-- [ ] Task 14: Implement CLI commands `chaos-status`, `chaos-simulate`, and `chaos-rollback` in `src/music_recommender/cli.py`.
-- [ ] Task 15: Add CLI tests in `tests/test_cli.py`.
+- [x] Task 14: Implement CLI commands `chaos-status`, `chaos-simulate`, and `chaos-rollback` in `src/music_recommender/cli.py`.
+- [x] Task 15: Add CLI tests in `tests/test_cli.py`.
 - [ ] Task 16: Add `"Chaos & Rollback"` tab to `src/music_recommender/dashboard.py` and test in `tests/test_dashboard.py`.
 - [ ] Task 17: Update `README.md`, `CHANGELOG.md`, `PLAN.md`, and `docs/PROGRESS.md` for `0.55.0`.
 - [ ] Task 18: Bump version to `0.55.0` in `pyproject.toml`, run `uv lock`, and `uv build`.
@@ -28,7 +28,7 @@
 | AC-2: `ChaosRollbackController` manages rollback playbooks, executes automated and manual canary rollbacks integrated with `ShadowCanaryRouter`, and supports JSON state persistence | `Passed` | `tests/test_chaos_rollback.py` |
 | AC-3: `RecommenderService` exposes chaos/rollback governance methods and Prometheus exports chaos metrics | `Passed` | `tests/test_service.py` |
 | AC-4: FastAPI `/chaos/*` endpoints validate payloads, register faults, run blast-radius simulations, list playbooks, and execute rollbacks | `Passed` | `tests/test_api.py` |
-| AC-5: CLI commands `chaos-status`, `chaos-simulate`, and `chaos-rollback` execute cleanly in text and `--json` modes | `Pending` | `tests/test_cli.py` |
+| AC-5: CLI commands `chaos-status`, `chaos-simulate`, and `chaos-rollback` execute cleanly in text and `--json` modes | `Passed` | `tests/test_cli.py` |
 | AC-6: Streamlit dashboard renders `"Chaos & Rollback"` tab cleanly without errors | `Pending` | `tests/test_dashboard.py` |
 | AC-7: All local CI-parity checks and remote CI workflow runs pass 100% | `Pending` | Local CI checks + GitHub Actions CI |
 
