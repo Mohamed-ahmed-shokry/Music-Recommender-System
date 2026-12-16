@@ -164,3 +164,135 @@ class BlastRadiusReport:
             "recommended_rollback": self.recommended_rollback,
             "simulated_at": self.simulated_at,
         }
+
+
+@dataclass(frozen=True, slots=True)
+class RollbackPlaybookStep:
+    """Single ordered remediation step within a canary rollback playbook."""
+
+    step_order: int
+    action: RollbackActionType
+    description: str
+    timeout_seconds: float = 30.0
+
+    def __post_init__(self) -> None:
+        if self.step_order < 1:
+            raise ValueError("step_order must be >= 1")
+        if not self.description.strip():
+            raise ValueError("description must not be empty")
+        if self.timeout_seconds <= 0.0:
+            raise ValueError("timeout_seconds must be > 0.0")
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize playbook step to a JSON-compatible dictionary."""
+        return {
+            "step_order": self.step_order,
+            "action": self.action.value,
+            "description": self.description,
+            "timeout_seconds": round(self.timeout_seconds, 3),
+        }
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, Any]) -> RollbackPlaybookStep:
+        """Deserialize a RollbackPlaybookStep from a dictionary."""
+        return cls(
+            step_order=int(payload["step_order"]),
+            action=RollbackActionType(payload["action"]),
+            description=str(payload["description"]),
+            timeout_seconds=float(payload.get("timeout_seconds", 30.0)),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class RollbackPlaybook:
+    """Automated canary rollback playbook with trigger thresholds and steps."""
+
+    playbook_id: str
+    name: str
+    trigger_fault_types: tuple[FaultType, ...]
+    max_error_rate: float = 0.05
+    max_p95_latency_ms: float = 500.0
+    steps: tuple[RollbackPlaybookStep, ...] = ()
+    auto_execute: bool = True
+
+    def __post_init__(self) -> None:
+        if not self.playbook_id.strip():
+            raise ValueError("playbook_id must not be empty")
+        if not self.name.strip():
+            raise ValueError("name must not be empty")
+        if not self.trigger_fault_types:
+            raise ValueError("trigger_fault_types must not be empty")
+        if not 0.0 <= self.max_error_rate <= 1.0:
+            raise ValueError("max_error_rate must be between 0.0 and 1.0")
+        if self.max_p95_latency_ms <= 0.0:
+            raise ValueError("max_p95_latency_ms must be > 0.0")
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize rollback playbook to a JSON-compatible dictionary."""
+        return {
+            "playbook_id": self.playbook_id,
+            "name": self.name,
+            "trigger_fault_types": [ft.value for ft in self.trigger_fault_types],
+            "max_error_rate": round(self.max_error_rate, 6),
+            "max_p95_latency_ms": round(self.max_p95_latency_ms, 3),
+            "steps": [step.to_dict() for step in self.steps],
+            "auto_execute": self.auto_execute,
+        }
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, Any]) -> RollbackPlaybook:
+        """Deserialize a RollbackPlaybook from a dictionary."""
+        return cls(
+            playbook_id=str(payload["playbook_id"]),
+            name=str(payload["name"]),
+            trigger_fault_types=tuple(
+                FaultType(ft) for ft in payload.get("trigger_fault_types", ())
+            ),
+            max_error_rate=float(payload.get("max_error_rate", 0.05)),
+            max_p95_latency_ms=float(payload.get("max_p95_latency_ms", 500.0)),
+            steps=tuple(
+                RollbackPlaybookStep.from_dict(s) for s in payload.get("steps", ())
+            ),
+            auto_execute=bool(payload.get("auto_execute", True)),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class RollbackExecutionRecord:
+    """Auditable record of a canary rollback playbook execution."""
+
+    execution_id: str
+    playbook_id: str
+    trigger_reason: str
+    status: PlaybookExecutionStatus
+    dry_run: bool
+    steps_executed: tuple[str, ...]
+    canary_rolled_back: bool
+    executed_at: str = field(default_factory=_utc_now_iso)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize execution record to a JSON-compatible dictionary."""
+        return {
+            "execution_id": self.execution_id,
+            "playbook_id": self.playbook_id,
+            "trigger_reason": self.trigger_reason,
+            "status": self.status.value,
+            "dry_run": self.dry_run,
+            "steps_executed": list(self.steps_executed),
+            "canary_rolled_back": self.canary_rolled_back,
+            "executed_at": self.executed_at,
+        }
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, Any]) -> RollbackExecutionRecord:
+        """Deserialize a RollbackExecutionRecord from a dictionary."""
+        return cls(
+            execution_id=str(payload["execution_id"]),
+            playbook_id=str(payload["playbook_id"]),
+            trigger_reason=str(payload["trigger_reason"]),
+            status=PlaybookExecutionStatus(payload["status"]),
+            dry_run=bool(payload.get("dry_run", False)),
+            steps_executed=tuple(str(s) for s in payload.get("steps_executed", ())),
+            canary_rolled_back=bool(payload.get("canary_rolled_back", False)),
+            executed_at=str(payload.get("executed_at", _utc_now_iso())),
+        )
