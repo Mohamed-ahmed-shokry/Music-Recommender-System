@@ -5150,3 +5150,89 @@ def test_vector_index_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     res_status_json = runner.invoke(cli.app, ["vector-index-status", "--json"])
     assert res_status_json.exit_code == 0
     assert json.loads(res_status_json.output)["items_indexed"] == 3
+
+
+def test_chaos_rollback_cli(monkeypatch: pytest.MonkeyPatch) -> None:
+    from typer.testing import CliRunner
+
+    from music_recommender.canary import DeploymentMode, get_global_canary_router
+    from music_recommender.chaos_rollback import reset_chaos_controller
+
+    reset_chaos_controller()
+    router = get_global_canary_router()
+    router.update_policy(canary_weight=0.3, mode=DeploymentMode.CANARY)
+    monkeypatch.setattr(
+        cli.RecommenderService,
+        "from_artifacts",
+        staticmethod(
+            lambda *args, **kwargs: (_ for _ in ()).throw(FileNotFoundError())
+        ),
+    )
+
+    runner = CliRunner()
+
+    # 1. chaos-simulate text & --json
+    res_sim_json = runner.invoke(
+        cli.app,
+        [
+            "chaos-simulate",
+            "--fault-type",
+            "latency_spike",
+            "--probability",
+            "1.0",
+            "--latency-ms",
+            "450.0",
+            "--blast-radius-pct",
+            "100.0",
+            "--sample-size",
+            "50",
+            "--json",
+        ],
+    )
+    assert res_sim_json.exit_code == 0
+    sim = json.loads(res_sim_json.output)
+    assert sim["guardrail_breached"] is True
+    assert sim["recommended_rollback"] is True
+
+    res_sim_text = runner.invoke(cli.app, ["chaos-simulate", "--sample-size", "20"])
+    assert res_sim_text.exit_code == 0
+    assert "Chaos Blast-Radius Simulation" in res_sim_text.output
+
+    # 2. chaos-rollback dry-run & real execution
+    res_dry = runner.invoke(
+        cli.app,
+        [
+            "chaos-rollback",
+            "--playbook-id",
+            "default-latency-rollback",
+            "--reason",
+            "drill",
+            "--dry-run",
+            "--json",
+        ],
+    )
+    assert res_dry.exit_code == 0
+    assert json.loads(res_dry.output)["status"] == "dry_run"
+
+    res_rb = runner.invoke(
+        cli.app,
+        [
+            "chaos-rollback",
+            "--playbook-id",
+            "default-latency-rollback",
+            "--reason",
+            "cli latency breach",
+        ],
+    )
+    assert res_rb.exit_code == 0
+    assert "Canary Rollback Playbook Execution" in res_rb.output
+    assert router.policy.mode == DeploymentMode.ROLLED_BACK
+
+    # 3. chaos-status text & --json
+    res_status = runner.invoke(cli.app, ["chaos-status"])
+    assert res_status.exit_code == 0
+    assert "Chaos Fault-Injection & Rollback Status" in res_status.output
+
+    res_status_json = runner.invoke(cli.app, ["chaos-status", "--json"])
+    assert res_status_json.exit_code == 0
+    assert json.loads(res_status_json.output)["rollbacks_executed_total"] == 1
