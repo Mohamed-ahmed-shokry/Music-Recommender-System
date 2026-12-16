@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
+from music_recommender.canary import CanaryPolicy, DeploymentMode, ShadowCanaryRouter
 from music_recommender.chaos_rollback import (
     BlastRadiusReport,
     ChaosFaultRule,
@@ -15,6 +18,8 @@ from music_recommender.chaos_rollback import (
     RollbackExecutionRecord,
     RollbackPlaybook,
     RollbackPlaybookStep,
+    get_chaos_controller,
+    reset_chaos_controller,
 )
 
 
@@ -189,3 +194,63 @@ def test_fault_registry_deterministic_evaluation_and_blast_radius() -> None:
         controller.simulate_blast_radius("missing")
     with pytest.raises(ValueError, match="arm"):
         controller.evaluate_fault("user-1", arm="invalid")
+
+
+def test_rollback_playbooks_canary_integration_and_persistence(tmp_path: Path) -> None:
+    controller = ChaosRollbackController()
+    assert len(controller.list_playbooks()) == 3
+
+    router = ShadowCanaryRouter(
+        policy=CanaryPolicy(canary_weight=0.25, mode=DeploymentMode.CANARY)
+    )
+    # Dry run should not roll back the canary router
+    dry_record = controller.trigger_rollback(
+        "default-latency-rollback",
+        reason="dry-run latency drill",
+        canary_router=router,
+        dry_run=True,
+    )
+    assert dry_record.status == PlaybookExecutionStatus.DRY_RUN
+    assert dry_record.canary_rolled_back is False
+    assert router.policy.mode == DeploymentMode.CANARY
+
+    # Auto-rollback below thresholds returns None
+    no_trigger = controller.evaluate_and_auto_rollback(
+        error_rate=0.01,
+        p95_latency_ms=100.0,
+        fault_type=FaultType.ERROR_BURST,
+        canary_router=router,
+    )
+    assert no_trigger is None
+
+    # Auto-rollback above error threshold rolls back canary router
+    exec_record = controller.evaluate_and_auto_rollback(
+        error_rate=0.12,
+        p95_latency_ms=120.0,
+        fault_type=FaultType.ERROR_BURST,
+        canary_router=router,
+    )
+    assert exec_record is not None
+    assert exec_record.status == PlaybookExecutionStatus.EXECUTED
+    assert exec_record.canary_rolled_back is True
+    assert router.policy.mode == DeploymentMode.ROLLED_BACK
+    assert router.policy.canary_weight == 0.0
+
+    # Status summary and JSON state persistence
+    status = controller.get_status()
+    assert status["rollbacks_executed_total"] == 1
+    assert status["executions_total"] == 2
+
+    state_file = tmp_path / "chaos_state.json"
+    controller.save_state(state_file)
+    restored = ChaosRollbackController()
+    restored.load_state(state_file)
+    assert restored.get_status()["executions_total"] == 2
+    assert len(restored.list_playbooks()) == 3
+
+    with pytest.raises(KeyError):
+        controller.trigger_rollback("unknown-playbook", reason="test")
+
+    # Global accessors
+    c1 = reset_chaos_controller()
+    assert get_chaos_controller() is c1
