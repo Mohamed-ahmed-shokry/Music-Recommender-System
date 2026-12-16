@@ -3455,3 +3455,63 @@ class ChaosRollbackRequest(BaseModel):
     playbook_id: str = Field(..., min_length=1)
     reason: str = Field(..., min_length=1)
     dry_run: bool = False
+
+
+@app.get("/chaos/status")
+def get_chaos_status_endpoint() -> dict[str, Any]:
+    """Return chaos fault-injection and canary rollback playbook status."""
+    if service is not None:
+        return service.get_chaos_status()
+    from music_recommender.chaos_rollback import get_chaos_controller
+
+    return get_chaos_controller().get_status()
+
+
+@app.get("/chaos/playbooks")
+def list_chaos_playbooks_endpoint() -> dict[str, Any]:
+    """Return all registered automated canary rollback playbooks."""
+    if service is not None:
+        playbooks = service.list_chaos_playbooks()
+    else:
+        from music_recommender.chaos_rollback import get_chaos_controller
+
+        playbooks = [pb.to_dict() for pb in get_chaos_controller().list_playbooks()]
+    return {"playbooks": playbooks, "count": len(playbooks)}
+
+
+@app.post("/chaos/faults")
+def register_chaos_fault_endpoint(payload: ChaosFaultRuleRequest) -> dict[str, Any]:
+    """Register or update a deterministic chaos fault-injection rule."""
+    try:
+        if service is not None:
+            return service.register_chaos_fault(
+                rule_id=payload.rule_id,
+                fault_type=payload.fault_type,
+                target_arm=payload.target_arm,
+                probability=payload.probability,
+                latency_ms=payload.latency_ms,
+                error_rate_boost=payload.error_rate_boost,
+                blast_radius_pct=payload.blast_radius_pct,
+                enabled=payload.enabled,
+                description=payload.description,
+            )
+        from music_recommender.chaos_rollback import (
+            ChaosFaultRule,
+            FaultType,
+            get_chaos_controller,
+        )
+
+        rule = ChaosFaultRule(
+            rule_id=payload.rule_id,
+            fault_type=FaultType(payload.fault_type),
+            target_arm=payload.target_arm,
+            probability=payload.probability,
+            latency_ms=payload.latency_ms,
+            error_rate_boost=payload.error_rate_boost,
+            blast_radius_pct=payload.blast_radius_pct,
+            enabled=payload.enabled,
+            description=payload.description,
+        )
+        return get_chaos_controller().register_fault_rule(rule).to_dict()
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
