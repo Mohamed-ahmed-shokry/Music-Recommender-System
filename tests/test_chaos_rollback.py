@@ -11,6 +11,9 @@ from music_recommender.chaos_rollback import (
     FaultType,
     PlaybookExecutionStatus,
     RollbackActionType,
+    RollbackExecutionRecord,
+    RollbackPlaybook,
+    RollbackPlaybookStep,
 )
 
 
@@ -84,3 +87,54 @@ def test_fault_injection_result_and_blast_radius_serialization() -> None:
     assert report_dict["guardrail_breached"] is True
     assert report_dict["recommended_rollback"] is True
     assert report_dict["affected_pct"] == 20.0
+
+
+def test_rollback_playbook_and_execution_record_roundtrip() -> None:
+    step = RollbackPlaybookStep(
+        step_order=1,
+        action=RollbackActionType.SHIFT_TRAFFIC_TO_CHAMPION,
+        description="Shift 100% traffic back to champion",
+        timeout_seconds=15.0,
+    )
+    assert RollbackPlaybookStep.from_dict(step.to_dict()) == step
+
+    playbook = RollbackPlaybook(
+        playbook_id="pb-err",
+        name="Error Burst Rollback",
+        trigger_fault_types=(FaultType.ERROR_BURST, FaultType.TIMEOUT),
+        max_error_rate=0.05,
+        max_p95_latency_ms=400.0,
+        steps=(step,),
+    )
+    assert RollbackPlaybook.from_dict(playbook.to_dict()) == playbook
+
+    record = RollbackExecutionRecord(
+        execution_id="exec-001",
+        playbook_id="pb-err",
+        trigger_reason="error_rate=0.12 > 0.05",
+        status=PlaybookExecutionStatus.EXECUTED,
+        dry_run=False,
+        steps_executed=("shift_traffic_to_champion",),
+        canary_rolled_back=True,
+    )
+    assert RollbackExecutionRecord.from_dict(record.to_dict()) == record
+
+    with pytest.raises(ValueError, match="step_order"):
+        RollbackPlaybookStep(
+            step_order=0,
+            action=RollbackActionType.FREEZE_CANARY,
+            description="Invalid order",
+        )
+    with pytest.raises(ValueError, match="trigger_fault_types"):
+        RollbackPlaybook(
+            playbook_id="pb-empty",
+            name="Empty",
+            trigger_fault_types=(),
+        )
+    with pytest.raises(ValueError, match="max_error_rate"):
+        RollbackPlaybook(
+            playbook_id="pb-bad",
+            name="Bad",
+            trigger_fault_types=(FaultType.TIMEOUT,),
+            max_error_rate=1.5,
+        )
