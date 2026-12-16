@@ -3410,3 +3410,48 @@ def benchmark_vector_index_endpoint(
         )
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+class ChaosFaultRuleRequest(BaseModel):
+    """Payload for registering a deterministic chaos fault-injection rule."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rule_id: str = Field(..., min_length=1)
+    fault_type: str = Field(..., min_length=1)
+    target_arm: str = Field(default="canary")
+    probability: float = Field(default=0.25, ge=0.0, le=1.0)
+    latency_ms: float = Field(default=0.0, ge=0.0)
+    error_rate_boost: float = Field(default=0.0, ge=0.0, le=1.0)
+    blast_radius_pct: float = Field(default=10.0, ge=0.0, le=100.0)
+    enabled: bool = True
+    description: str = ""
+
+
+class ChaosSimulateRequest(BaseModel):
+    """Payload for simulating latency and error-rate blast radius."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rule_id: str | None = None
+    fault_type: str = Field(default="latency_spike")
+    target_arm: str = Field(default="canary")
+    probability: float = Field(default=0.25, ge=0.0, le=1.0)
+    latency_ms: float = Field(default=250.0, ge=0.0)
+    error_rate_boost: float = Field(default=0.0, ge=0.0, le=1.0)
+    blast_radius_pct: float = Field(default=20.0, ge=0.0, le=100.0)
+    sample_size: int = Field(default=200, ge=1, le=5000)
+    baseline_error_rate: float = Field(default=0.01, ge=0.0, le=1.0)
+    baseline_p95_ms: float = Field(default=80.0, gt=0.0)
+    error_threshold: float = Field(default=0.05, ge=0.0, le=1.0)
+    latency_threshold_ms: float = Field(default=500.0, gt=0.0)
+
+
+class ChaosRollbackRequest(BaseModel):
+    """Payload for triggering a canary rollback playbook."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    playbook_id: str = Field(..., min_length=1)
+    reason: str = Field(..., min_length=1)
+    dry_run: bool = False
