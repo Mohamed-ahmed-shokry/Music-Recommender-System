@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import threading
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
+from pathlib import Path
 from typing import Any
+
+from music_recommender.canary import ShadowCanaryRouter
 
 _VALID_TARGET_ARMS = frozenset({"canary", "champion", "all"})
 
@@ -558,3 +562,187 @@ class ChaosRollbackController:
             guardrail_breached=guardrail_breached,
             recommended_rollback=guardrail_breached,
         )
+
+    def register_playbook(self, playbook: RollbackPlaybook) -> RollbackPlaybook:
+        """Register or update an automated canary rollback playbook."""
+        with self._lock:
+            self._playbooks[playbook.playbook_id] = playbook
+            return playbook
+
+    def list_playbooks(self) -> list[RollbackPlaybook]:
+        """Return all registered rollback playbooks sorted by playbook_id."""
+        with self._lock:
+            return [self._playbooks[k] for k in sorted(self._playbooks)]
+
+    def trigger_rollback(
+        self,
+        playbook_id: str,
+        *,
+        reason: str,
+        canary_router: ShadowCanaryRouter | None = None,
+        dry_run: bool = False,
+    ) -> RollbackExecutionRecord:
+        """Execute a canary rollback playbook and optionally roll back the router."""
+        with self._lock:
+            if playbook_id not in self._playbooks:
+                raise KeyError(f"Unknown rollback playbook: {playbook_id}")
+            playbook = self._playbooks[playbook_id]
+            ordered_steps = sorted(playbook.steps, key=lambda s: s.step_order)
+            steps_executed = tuple(step.action.value for step in ordered_steps)
+            canary_rolled_back = False
+            if not dry_run and canary_router is not None:
+                canary_router.rollback(reason=f"[{playbook.playbook_id}] {reason}")
+                canary_rolled_back = True
+            status = (
+                PlaybookExecutionStatus.DRY_RUN
+                if dry_run
+                else PlaybookExecutionStatus.EXECUTED
+            )
+            execution_id = f"rb-{len(self._executions) + 1:04d}"
+            record = RollbackExecutionRecord(
+                execution_id=execution_id,
+                playbook_id=playbook.playbook_id,
+                trigger_reason=reason,
+                status=status,
+                dry_run=dry_run,
+                steps_executed=steps_executed,
+                canary_rolled_back=canary_rolled_back,
+            )
+            self._executions.append(record)
+            return record
+
+    def evaluate_and_auto_rollback(
+        self,
+        *,
+        error_rate: float,
+        p95_latency_ms: float,
+        fault_type: FaultType | None = None,
+        canary_router: ShadowCanaryRouter | None = None,
+        dry_run: bool = False,
+    ) -> RollbackExecutionRecord | None:
+        """Evaluate metrics against playbooks and trigger rollback if breached."""
+        with self._lock:
+            candidates = self.list_playbooks()
+            for playbook in candidates:
+                if not playbook.auto_execute:
+                    continue
+                if (
+                    fault_type is not None
+                    and fault_type not in playbook.trigger_fault_types
+                ):
+                    continue
+                breached_error = error_rate > playbook.max_error_rate
+                breached_latency = p95_latency_ms > playbook.max_p95_latency_ms
+                if breached_error or breached_latency:
+                    reasons: list[str] = []
+                    if breached_error:
+                        reasons.append(
+                            f"error_rate={error_rate:.4f} > "
+                            f"{playbook.max_error_rate:.4f}"
+                        )
+                    if breached_latency:
+                        reasons.append(
+                            f"p95_latency_ms={p95_latency_ms:.1f} > "
+                            f"{playbook.max_p95_latency_ms:.1f}"
+                        )
+                    return self.trigger_rollback(
+                        playbook.playbook_id,
+                        reason="; ".join(reasons),
+                        canary_router=canary_router,
+                        dry_run=dry_run,
+                    )
+            return None
+
+    def list_executions(self, *, limit: int = 50) -> list[RollbackExecutionRecord]:
+        """Return recent rollback execution records newest-first."""
+        with self._lock:
+            return list(reversed(self._executions[-limit:]))
+
+    def get_status(self) -> dict[str, Any]:
+        """Return operational status summary for telemetry, API, CLI, and UI."""
+        with self._lock:
+            active_rules = sum(1 for r in self._rules.values() if r.enabled)
+            executed_rollbacks = sum(
+                1
+                for e in self._executions
+                if e.status == PlaybookExecutionStatus.EXECUTED
+            )
+            return {
+                "total_rules": len(self._rules),
+                "active_rules": active_rules,
+                "evaluations_total": self._evaluations_total,
+                "injections_total": self._injections_total,
+                "playbooks_registered": len(self._playbooks),
+                "rollbacks_executed_total": executed_rollbacks,
+                "executions_total": len(self._executions),
+                "rules": [r.to_dict() for r in self.list_fault_rules()],
+                "recent_executions": [
+                    e.to_dict() for e in self.list_executions(limit=10)
+                ],
+            }
+
+    def export_state(self) -> dict[str, Any]:
+        """Export full controller state as a JSON-serializable dictionary."""
+        with self._lock:
+            return {
+                "salt": self._salt,
+                "evaluations_total": self._evaluations_total,
+                "injections_total": self._injections_total,
+                "rules": [r.to_dict() for r in self.list_fault_rules()],
+                "playbooks": [p.to_dict() for p in self.list_playbooks()],
+                "executions": [e.to_dict() for e in self._executions],
+            }
+
+    def import_state(self, state: dict[str, Any]) -> None:
+        """Restore controller state from a previously exported snapshot."""
+        with self._lock:
+            self._salt = str(state.get("salt", self._salt))
+            self._evaluations_total = int(state.get("evaluations_total", 0))
+            self._injections_total = int(state.get("injections_total", 0))
+            self._rules = {
+                r.rule_id: r
+                for r in (ChaosFaultRule.from_dict(p) for p in state.get("rules", []))
+            }
+            imported_playbooks = [
+                RollbackPlaybook.from_dict(p) for p in state.get("playbooks", [])
+            ]
+            if imported_playbooks:
+                self._playbooks = {p.playbook_id: p for p in imported_playbooks}
+            self._executions = [
+                RollbackExecutionRecord.from_dict(e)
+                for e in state.get("executions", [])
+            ]
+
+    def save_state(self, path: str | Path) -> Path:
+        """Persist controller state snapshot to a JSON file."""
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(self.export_state(), indent=2), encoding="utf-8")
+        return target
+
+    def load_state(self, path: str | Path) -> None:
+        """Load controller state snapshot from a JSON file."""
+        target = Path(path)
+        payload = json.loads(target.read_text(encoding="utf-8"))
+        self.import_state(payload)
+
+
+_GLOBAL_CHAOS_CONTROLLER: ChaosRollbackController | None = None
+_GLOBAL_CHAOS_LOCK = threading.Lock()
+
+
+def get_chaos_controller() -> ChaosRollbackController:
+    """Return the process-wide ChaosRollbackController singleton."""
+    global _GLOBAL_CHAOS_CONTROLLER
+    with _GLOBAL_CHAOS_LOCK:
+        if _GLOBAL_CHAOS_CONTROLLER is None:
+            _GLOBAL_CHAOS_CONTROLLER = ChaosRollbackController()
+        return _GLOBAL_CHAOS_CONTROLLER
+
+
+def reset_chaos_controller() -> ChaosRollbackController:
+    """Reset and return a fresh process-wide ChaosRollbackController."""
+    global _GLOBAL_CHAOS_CONTROLLER
+    with _GLOBAL_CHAOS_LOCK:
+        _GLOBAL_CHAOS_CONTROLLER = ChaosRollbackController()
+        return _GLOBAL_CHAOS_CONTROLLER
