@@ -3,7 +3,24 @@
 This plan tracks completed phases, the current phase, and next steps.
 It is updated incrementally as phases land.
 
-## Current milestone (0.54.0) — ready for review (branch `phase/201-multimodal-vector-index`, PR #55)
+## Current milestone (0.55.0) — in progress (branch `phase/203-chaos-rollback-playbooks`)
+
+Automated Canary Rollback Playbooks & Chaos Fault-Injection Harness.
+The 0.54.0 release delivered a multi-modal audio/lyrics semantic vector index and hybrid ANN Recall@K evaluator.
+This milestone equips the platform with a deterministic chaos fault-injection harness, blast-radius simulator, and automated canary rollback playbooks:
+a Chaos & Rollback Controller (`ChaosRollbackController`, `FaultType`, `RollbackActionType`, `PlaybookExecutionStatus`, `ChaosFaultRule`, `FaultInjectionResult`, `BlastRadiusReport`, `RollbackPlaybookStep`, `RollbackPlaybook`, `RollbackExecutionRecord`) supporting deterministic SHA-256 fault injection, latency/error blast-radius simulation, threshold-triggered canary rollback playbooks integrated with `ShadowCanaryRouter`, and JSON state persistence;
+integration with `RecommenderService`, Prometheus telemetry, FastAPI `/chaos/*` routes, operator CLI (`chaos-status`, `chaos-simulate`, `chaos-rollback`), and Streamlit dashboard (`Chaos & Rollback`).
+
+- Phase 203 — Fault-injection chaos controller & latency/error blast-radius simulator (`chaos_rollback.py`, in progress).
+- Phase 204 — Automated canary rollback triggers, API/CLI/dashboard integration, and CI release (pending).
+
+## Next milestone (0.56.0) — planned
+
+Real-Time Listening Graph Community Detection & Collaborative Playlist Co-Authoring.
+- Phase 205 — User-artist bipartite graph community detector & taste-cluster overlap engine.
+- Phase 206 — Collaborative playlist co-authoring consensus ranker, API/CLI/dashboard integration, and CI release.
+
+## Previous milestone (0.54.0) — shipped (branch `phase/201-multimodal-vector-index`, PR #56)
 
 Multi-Modal Audio/Lyrics Semantic Vector Index & Hybrid ANN Recall Evaluator.
 The 0.53.0 release delivered automated model card generation, bias & fairness auditing, and compliance export.
@@ -13,12 +30,6 @@ integration with `RecommenderService`, Prometheus telemetry, FastAPI `/vector-in
 
 - Phase 201 — Multi-modal vector index fusion & recall@K benchmark harness (`multimodal_index.py`, completed).
 - Phase 202 — Hybrid ANN retrieval diagnostics, API/CLI/dashboard integration, and CI release (completed).
-
-## Next milestone (0.55.0) — planned
-
-Automated Canary Rollback Playbooks & Chaos Fault-Injection Harness.
-- Phase 203 — Fault-injection chaos controller & latency/error blast-radius simulator.
-- Phase 204 — Automated canary rollback triggers, API/CLI/dashboard integration, and CI release.
 
 ## Previous milestone (0.53.0) — shipped (branch `phase/199-model-card-fairness`, PR #53)
 
