@@ -7155,5 +7155,162 @@ def vector_index_benchmark_command(
     )
 
 
+def _get_chaos_controller_or_service() -> tuple[Any | None, Any]:
+    from music_recommender.chaos_rollback import get_chaos_controller
+
+    service: RecommenderService | None = None
+    try:
+        service = RecommenderService.from_artifacts()
+    except Exception as exc:
+        logger.debug("RecommenderService unavailable: %s", exc)
+
+    if service is not None:
+        return service, service.chaos_controller
+    return None, get_chaos_controller()
+
+
+@app.command("chaos-status")
+def chaos_status_command(
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON chaos and rollback status."),
+    ] = False,
+) -> None:
+    """Display chaos fault-injection rules and canary rollback playbook status."""
+    _service, controller = _get_chaos_controller_or_service()
+    status = controller.get_status()
+    if as_json:
+        typer.echo(json.dumps(status, indent=2))
+        return
+
+    typer.secho("=== Chaos Fault-Injection & Rollback Status ===", bold=True)
+    typer.echo(
+        f"Fault Rules:     {status['active_rules']} active / "
+        f"{status['total_rules']} total"
+    )
+    typer.echo(f"Injections:      {status['injections_total']}")
+    typer.echo(f"Playbooks:       {status['playbooks_registered']}")
+    typer.echo(f"Rollbacks Run:   {status['rollbacks_executed_total']}")
+
+
+@app.command("chaos-simulate")
+def chaos_simulate_command(
+    fault_type: Annotated[
+        str,
+        typer.Option("--fault-type", help="Fault type to simulate."),
+    ] = "latency_spike",
+    probability: Annotated[
+        float,
+        typer.Option("--probability", help="Fault injection probability (0.0-1.0)."),
+    ] = 0.5,
+    latency_ms: Annotated[
+        float,
+        typer.Option("--latency-ms", help="Added latency in milliseconds."),
+    ] = 350.0,
+    error_rate_boost: Annotated[
+        float,
+        typer.Option("--error-rate-boost", help="Additional error rate (0.0-1.0)."),
+    ] = 0.0,
+    blast_radius_pct: Annotated[
+        float,
+        typer.Option("--blast-radius-pct", help="Blast radius percentage (0-100)."),
+    ] = 50.0,
+    sample_size: Annotated[
+        int,
+        typer.Option("--sample-size", help="Number of synthetic requests to simulate."),
+    ] = 200,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON blast-radius simulation report."),
+    ] = False,
+) -> None:
+    """Simulate latency and error-rate blast radius for a chaos fault scenario."""
+    from music_recommender.chaos_rollback import ChaosFaultRule, FaultType
+
+    _service, controller = _get_chaos_controller_or_service()
+    try:
+        rule = ChaosFaultRule(
+            rule_id="cli-simulation",
+            fault_type=FaultType(fault_type),
+            probability=probability,
+            latency_ms=latency_ms,
+            error_rate_boost=error_rate_boost,
+            blast_radius_pct=blast_radius_pct,
+        )
+        report = controller.simulate_blast_radius(
+            rule, sample_size=sample_size
+        ).to_dict()
+    except ValueError as exc:
+        typer.secho(f"Simulation failed: {exc}", fg=typer.colors.RED)
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(json.dumps(report, indent=2))
+        return
+
+    typer.secho("=== Chaos Blast-Radius Simulation ===", bold=True)
+    typer.echo(
+        f"Affected:       {report['affected_requests']}/{report['simulated_requests']} "
+        f"({report['affected_pct']:.1f}%)"
+    )
+    typer.echo(
+        f"Error Rate:     {report['baseline_error_rate']:.4f} -> "
+        f"{report['projected_error_rate']:.4f}"
+    )
+    typer.echo(
+        f"P95 Latency:    {report['baseline_p95_ms']:.1f}ms -> "
+        f"{report['projected_p95_ms']:.1f}ms"
+    )
+    typer.echo(f"Rollback Rec.:  {report['recommended_rollback']}")
+
+
+@app.command("chaos-rollback")
+def chaos_rollback_command(
+    playbook_id: Annotated[
+        str,
+        typer.Option("--playbook-id", help="Rollback playbook identifier to execute."),
+    ] = "default-latency-rollback",
+    reason: Annotated[
+        str,
+        typer.Option("--reason", help="Reason for triggering the rollback playbook."),
+    ] = "manual operator trigger",
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Simulate playbook without rolling back."),
+    ] = False,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON rollback execution record."),
+    ] = False,
+) -> None:
+    """Execute a canary rollback playbook via the chaos controller."""
+    from music_recommender.canary import get_global_canary_router
+
+    service, controller = _get_chaos_controller_or_service()
+    router = (
+        service.canary_router if service is not None else get_global_canary_router()
+    )
+    try:
+        record = controller.trigger_rollback(
+            playbook_id,
+            reason=reason,
+            canary_router=router,
+            dry_run=dry_run,
+        ).to_dict()
+    except KeyError as exc:
+        typer.secho(f"Rollback failed: {exc}", fg=typer.colors.RED)
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(json.dumps(record, indent=2))
+        return
+
+    typer.secho("=== Canary Rollback Playbook Execution ===", bold=True)
+    typer.echo(f"Execution ID:   {record['execution_id']}")
+    typer.echo(f"Playbook:       {record['playbook_id']}")
+    typer.echo(f"Status:         {record['status']}")
+    typer.echo(f"Canary Rolled:  {record['canary_rolled_back']}")
+
+
 if __name__ == "__main__":
     app()  # pragma: no cover - CLI entry point invoked by `python -m`

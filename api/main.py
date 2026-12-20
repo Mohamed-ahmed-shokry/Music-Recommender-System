@@ -3410,3 +3410,195 @@ def benchmark_vector_index_endpoint(
         )
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+class ChaosFaultRuleRequest(BaseModel):
+    """Payload for registering a deterministic chaos fault-injection rule."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rule_id: str = Field(..., min_length=1)
+    fault_type: str = Field(..., min_length=1)
+    target_arm: str = Field(default="canary")
+    probability: float = Field(default=0.25, ge=0.0, le=1.0)
+    latency_ms: float = Field(default=0.0, ge=0.0)
+    error_rate_boost: float = Field(default=0.0, ge=0.0, le=1.0)
+    blast_radius_pct: float = Field(default=10.0, ge=0.0, le=100.0)
+    enabled: bool = True
+    description: str = ""
+
+
+class ChaosSimulateRequest(BaseModel):
+    """Payload for simulating latency and error-rate blast radius."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rule_id: str | None = None
+    fault_type: str = Field(default="latency_spike")
+    target_arm: str = Field(default="canary")
+    probability: float = Field(default=0.25, ge=0.0, le=1.0)
+    latency_ms: float = Field(default=250.0, ge=0.0)
+    error_rate_boost: float = Field(default=0.0, ge=0.0, le=1.0)
+    blast_radius_pct: float = Field(default=20.0, ge=0.0, le=100.0)
+    sample_size: int = Field(default=200, ge=1, le=5000)
+    baseline_error_rate: float = Field(default=0.01, ge=0.0, le=1.0)
+    baseline_p95_ms: float = Field(default=80.0, gt=0.0)
+    error_threshold: float = Field(default=0.05, ge=0.0, le=1.0)
+    latency_threshold_ms: float = Field(default=500.0, gt=0.0)
+
+
+class ChaosRollbackRequest(BaseModel):
+    """Payload for triggering a canary rollback playbook."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    playbook_id: str = Field(..., min_length=1)
+    reason: str = Field(..., min_length=1)
+    dry_run: bool = False
+
+
+@app.get("/chaos/status")
+def get_chaos_status_endpoint() -> dict[str, Any]:
+    """Return chaos fault-injection and canary rollback playbook status."""
+    if service is not None:
+        return service.get_chaos_status()
+    from music_recommender.chaos_rollback import get_chaos_controller
+
+    return get_chaos_controller().get_status()
+
+
+@app.get("/chaos/playbooks")
+def list_chaos_playbooks_endpoint() -> dict[str, Any]:
+    """Return all registered automated canary rollback playbooks."""
+    if service is not None:
+        playbooks = service.list_chaos_playbooks()
+    else:
+        from music_recommender.chaos_rollback import get_chaos_controller
+
+        playbooks = [pb.to_dict() for pb in get_chaos_controller().list_playbooks()]
+    return {"playbooks": playbooks, "count": len(playbooks)}
+
+
+@app.post("/chaos/faults")
+def register_chaos_fault_endpoint(payload: ChaosFaultRuleRequest) -> dict[str, Any]:
+    """Register or update a deterministic chaos fault-injection rule."""
+    try:
+        if service is not None:
+            return service.register_chaos_fault(
+                rule_id=payload.rule_id,
+                fault_type=payload.fault_type,
+                target_arm=payload.target_arm,
+                probability=payload.probability,
+                latency_ms=payload.latency_ms,
+                error_rate_boost=payload.error_rate_boost,
+                blast_radius_pct=payload.blast_radius_pct,
+                enabled=payload.enabled,
+                description=payload.description,
+            )
+        from music_recommender.chaos_rollback import (
+            ChaosFaultRule,
+            FaultType,
+            get_chaos_controller,
+        )
+
+        rule = ChaosFaultRule(
+            rule_id=payload.rule_id,
+            fault_type=FaultType(payload.fault_type),
+            target_arm=payload.target_arm,
+            probability=payload.probability,
+            latency_ms=payload.latency_ms,
+            error_rate_boost=payload.error_rate_boost,
+            blast_radius_pct=payload.blast_radius_pct,
+            enabled=payload.enabled,
+            description=payload.description,
+        )
+        return get_chaos_controller().register_fault_rule(rule).to_dict()
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/chaos/simulate")
+def simulate_chaos_blast_radius_endpoint(
+    payload: ChaosSimulateRequest,
+) -> dict[str, Any]:
+    """Simulate latency and error-rate blast radius for a chaos fault rule."""
+    try:
+        if service is not None:
+            return service.simulate_chaos_blast_radius(
+                rule_id=payload.rule_id,
+                fault_type=payload.fault_type,
+                target_arm=payload.target_arm,
+                probability=payload.probability,
+                latency_ms=payload.latency_ms,
+                error_rate_boost=payload.error_rate_boost,
+                blast_radius_pct=payload.blast_radius_pct,
+                sample_size=payload.sample_size,
+                baseline_error_rate=payload.baseline_error_rate,
+                baseline_p95_ms=payload.baseline_p95_ms,
+                error_threshold=payload.error_threshold,
+                latency_threshold_ms=payload.latency_threshold_ms,
+            )
+        from music_recommender.chaos_rollback import (
+            ChaosFaultRule,
+            FaultType,
+            get_chaos_controller,
+        )
+
+        target: ChaosFaultRule | str = (
+            payload.rule_id
+            if payload.rule_id is not None
+            else ChaosFaultRule(
+                rule_id="adhoc-simulation",
+                fault_type=FaultType(payload.fault_type),
+                target_arm=payload.target_arm,
+                probability=payload.probability,
+                latency_ms=payload.latency_ms,
+                error_rate_boost=payload.error_rate_boost,
+                blast_radius_pct=payload.blast_radius_pct,
+            )
+        )
+        return (
+            get_chaos_controller()
+            .simulate_blast_radius(
+                target,
+                sample_size=payload.sample_size,
+                baseline_error_rate=payload.baseline_error_rate,
+                baseline_p95_ms=payload.baseline_p95_ms,
+                error_threshold=payload.error_threshold,
+                latency_threshold_ms=payload.latency_threshold_ms,
+            )
+            .to_dict()
+        )
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/chaos/rollback")
+def trigger_chaos_rollback_endpoint(payload: ChaosRollbackRequest) -> dict[str, Any]:
+    """Trigger a canary rollback playbook."""
+    try:
+        if service is not None:
+            return service.trigger_canary_rollback_playbook(
+                playbook_id=payload.playbook_id,
+                reason=payload.reason,
+                dry_run=payload.dry_run,
+            )
+        from music_recommender.canary import get_global_canary_router
+        from music_recommender.chaos_rollback import get_chaos_controller
+
+        return (
+            get_chaos_controller()
+            .trigger_rollback(
+                payload.playbook_id,
+                reason=payload.reason,
+                canary_router=get_global_canary_router(),
+                dry_run=payload.dry_run,
+            )
+            .to_dict()
+        )
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
