@@ -1,3 +1,66 @@
+# Milestone 0.56.0 Roadmap — Phase 205 & 206
+
+## Phase 205 & 206: Real-Time Listening Graph Community Detection & Collaborative Playlist Co-Authoring (0.56.0)
+
+### 1. Objective
+Equip the recommendation platform with a real-time user-artist bipartite listening graph community detector, taste-cluster overlap engine, and collaborative playlist co-authoring consensus ranker:
+1. A **Listening Graph Community & Co-Authoring Engine** (`ListeningGraphCommunityEngine`, `ConsensusStrategy`, `CommunityRole`, `GraphEdge`, `CommunitySummary`, `TasteClusterOverlap`, `PlaylistTrackEntry`, `CollaborativePlaylist`) supporting deterministic weighted bipartite Label Propagation community detection, user-pair taste-cluster overlap (Jaccard & weighted cosine), taste neighbor discovery, and multi-strategy collaborative playlist co-authoring (`borda`, `weighted_mean`, `least_misery`, `most_pleasure`, `fair_round_robin`).
+2. **Auditability & Persistence** tracking users, artists, bipartite edges, detected communities, modularity score, co-authored playlists, and JSON state snapshot persistence, plus automatic seeding from `RecommenderArtifact`.
+3. Integration with `RecommenderService`, Prometheus telemetry (`telemetry.py`), FastAPI `/graph/*` routes, operator CLI (`graph-status`, `graph-communities`, `co-author-playlist`), and Streamlit dashboard (`Graph & Playlists`), releasing Milestone 0.56.0 with 100% green CI.
+
+### 2. Scope
+1. **Graph Community & Playlist Engine (`src/music_recommender/graph_community.py`)**: `ConsensusStrategy`, `CommunityRole`, `GraphEdge`, `CommunitySummary`, `TasteClusterOverlap`, `PlaylistTrackEntry`, `CollaborativePlaylist`, `ListeningGraphCommunityEngine`.
+2. **Service & Telemetry (`src/music_recommender/service.py`, `telemetry.py`)**: Wire `self.graph_engine` (auto-synced from `self.artifact`) and export `music_recommender_graph_communities_total`, `music_recommender_graph_edges_total`, `music_recommender_collaborative_playlists_total`.
+3. **FastAPI Endpoints (`api/main.py`)**: `GET /graph/status`, `POST /graph/communities/detect`, `GET /graph/communities`, `POST /graph/overlap`, `POST /graph/playlists/co-author`, `GET /graph/playlists`.
+4. **CLI & Dashboard (`cli.py`, `dashboard.py`)**: `graph-status`, `graph-communities`, `co-author-playlist`, and `"Graph & Playlists"` Streamlit tab.
+5. **Tests, Docs & Release 0.56.0**: Tests across `tests/test_graph_community.py`, `tests/test_service.py`, `tests/test_api.py`, `tests/test_cli.py`, `tests/test_dashboard.py`, plus `README.md`, `CHANGELOG.md`, `PLAN.md`, `docs/PROGRESS.md`, and `pyproject.toml` (`0.56.0`).
+
+### 3. Acceptance Criteria
+- [ ] AC-1: `ListeningGraphCommunityEngine` ingests user-artist bipartite edges (and syncs from `RecommenderArtifact`), runs deterministic weighted Label Propagation community detection, and classifies user community roles accurately.
+- [ ] AC-2: `ListeningGraphCommunityEngine` computes pairwise taste-cluster overlap (Jaccard + weighted cosine) and discovers top-K taste neighbors cleanly.
+- [ ] AC-3: `ListeningGraphCommunityEngine` co-authors collaborative playlists across all 5 consensus strategies (`borda`, `weighted_mean`, `least_misery`, `most_pleasure`, `fair_round_robin`) with group harmony & fairness metrics and JSON state persistence.
+- [ ] AC-4: `RecommenderService` exposes graph community and collaborative playlist methods and Prometheus exports graph telemetry metrics.
+- [ ] AC-5: FastAPI `/graph/*` endpoints validate payloads, detect communities, compute taste overlap, and co-author/list collaborative playlists.
+- [ ] AC-6: CLI commands `graph-status`, `graph-communities`, and `co-author-playlist` execute cleanly in text and `--json` modes.
+- [ ] AC-7: Streamlit dashboard renders the `"Graph & Playlists"` tab cleanly without errors.
+- [ ] AC-8: All local CI-parity checks and remote CI workflow runs pass 100%.
+
+### 4. Validation & CI Plan
+- `uv run ruff format --check .`
+- `uv run ruff check .`
+- `uv run mypy`
+- `uv run --extra dashboard --extra tracking --extra spotify pytest --cov`
+- `uv build`
+- Remote GitHub Actions CI (`ci.yml`: `quality` and `container` jobs) 100% green on PR branch.
+
+### 5. Exclusions
+- External graph databases (Neo4j / JanusGraph) and distributed Spark GraphX execution are deferred; bipartite Label Propagation and collaborative playlist consensus execute deterministically in-process with JSON state persistence.
+
+### 6. Micro-Task Breakdown
+1. Define Milestone 0.56.0 roadmap in `docs/ROADMAP.md`, update `PLAN.md`, and initialize `docs/PROGRESS.md`.
+2. Implement enums (`ConsensusStrategy`, `CommunityRole`) and graph dataclasses (`GraphEdge`, `CommunitySummary`, `TasteClusterOverlap`) in `src/music_recommender/graph_community.py`.
+3. Add unit tests for graph enums and core graph dataclasses in `tests/test_graph_community.py`.
+4. Implement playlist dataclasses (`PlaylistTrackEntry`, `CollaborativePlaylist`) in `src/music_recommender/graph_community.py`.
+5. Add unit tests for playlist dataclasses in `tests/test_graph_community.py`.
+6. Implement `ListeningGraphCommunityEngine` edge ingestion, `sync_from_artifact()`, and deterministic bipartite Label Propagation community detection in `src/music_recommender/graph_community.py`.
+7. Add unit tests for edge ingestion, artifact sync, community detection, and user role classification in `tests/test_graph_community.py`.
+8. Implement taste-cluster overlap (`compute_taste_overlap()`) and neighbor discovery (`find_taste_neighbors()`) in `src/music_recommender/graph_community.py`.
+9. Add unit tests for taste overlap and neighbor discovery in `tests/test_graph_community.py`.
+10. Implement collaborative playlist co-authoring consensus ranker (`co_author_playlist()`), JSON persistence, and global accessors in `src/music_recommender/graph_community.py`.
+11. Add unit tests for all 5 consensus strategies, harmony/fairness metrics, and JSON persistence in `tests/test_graph_community.py`.
+12. Wire `ListeningGraphCommunityEngine` into `RecommenderService` (`src/music_recommender/service.py`).
+13. Export Prometheus graph & playlist metrics in `src/music_recommender/telemetry.py`.
+14. Add service and telemetry integration tests in `tests/test_service.py`.
+15. Add FastAPI Pydantic schemas and `/graph/*` endpoints in `api/main.py`.
+16. Add API integration tests for `/graph/*` in `tests/test_api.py`.
+17. Add CLI commands `graph-status`, `graph-communities`, and `co-author-playlist` in `src/music_recommender/cli.py`.
+18. Add CLI tests in `tests/test_cli.py`.
+19. Add `"Graph & Playlists"` tab to `src/music_recommender/dashboard.py` and update `tests/test_dashboard.py`.
+20. Update `README.md`, `CHANGELOG.md`, `PLAN.md`, `docs/PROGRESS.md`, bump version to `0.56.0` in `pyproject.toml`, run `uv lock` and `uv build`.
+21. Run full local CI-parity checks, push, open Draft PR, and verify remote CI is 100% green.
+
+---
+
 # Milestone 0.55.0 Roadmap — Phase 203 & 204
 
 ## Phase 203 & 204: Automated Canary Rollback Playbooks & Chaos Fault-Injection Harness (0.55.0)
