@@ -2,16 +2,16 @@
 
 ## 1. Micro-Task Checklist
 - [x] Task 1: Define Phase 205 & 206 roadmap in `docs/ROADMAP.md`, update `PLAN.md`, and initialize `docs/PROGRESS.md`.
-- [ ] Task 2: Implement graph enums (`ConsensusStrategy`, `CommunityRole`) and graph dataclasses (`GraphEdge`, `CommunitySummary`, `TasteClusterOverlap`) in `src/music_recommender/graph_community.py`.
-- [ ] Task 3: Add unit tests for graph enums and core graph dataclasses in `tests/test_graph_community.py`.
-- [ ] Task 4: Implement playlist dataclasses (`PlaylistTrackEntry`, `CollaborativePlaylist`) in `src/music_recommender/graph_community.py`.
-- [ ] Task 5: Add unit tests for playlist dataclasses in `tests/test_graph_community.py`.
-- [ ] Task 6: Implement `ListeningGraphCommunityEngine` edge ingestion, `sync_from_artifact()`, and deterministic bipartite Label Propagation community detection in `src/music_recommender/graph_community.py`.
-- [ ] Task 7: Add unit tests for edge ingestion, artifact sync, community detection, and user role classification in `tests/test_graph_community.py`.
-- [ ] Task 8: Implement taste-cluster overlap (`compute_taste_overlap()`) and neighbor discovery (`find_taste_neighbors()`) in `src/music_recommender/graph_community.py`.
-- [ ] Task 9: Add unit tests for taste overlap and neighbor discovery in `tests/test_graph_community.py`.
-- [ ] Task 10: Implement collaborative playlist co-authoring consensus ranker (`co_author_playlist()`), JSON persistence, and global accessors in `src/music_recommender/graph_community.py`.
-- [ ] Task 11: Add unit tests for all 5 consensus strategies, harmony/fairness metrics, and JSON persistence in `tests/test_graph_community.py`.
+- [x] Task 2: Implement graph enums (`ConsensusStrategy`, `CommunityRole`) and graph dataclasses (`GraphEdge`, `CommunitySummary`, `TasteClusterOverlap`) in `src/music_recommender/graph_community.py`.
+- [x] Task 3: Add unit tests for graph enums and core graph dataclasses in `tests/test_graph_community.py`.
+- [x] Task 4: Implement playlist dataclasses (`PlaylistTrackEntry`, `CollaborativePlaylist`) in `src/music_recommender/graph_community.py`.
+- [x] Task 5: Add unit tests for playlist dataclasses in `tests/test_graph_community.py`.
+- [x] Task 6: Implement `ListeningGraphCommunityEngine` edge ingestion, `sync_from_artifact()`, and deterministic bipartite Label Propagation community detection in `src/music_recommender/graph_community.py`.
+- [x] Task 7: Add unit tests for edge ingestion, artifact sync, community detection, and user role classification in `tests/test_graph_community.py`.
+- [x] Task 8: Implement taste-cluster overlap (`compute_taste_overlap()`) and neighbor discovery (`find_taste_neighbors()`) in `src/music_recommender/graph_community.py`.
+- [x] Task 9: Add unit tests for taste overlap and neighbor discovery in `tests/test_graph_community.py`.
+- [x] Task 10: Implement collaborative playlist co-authoring consensus ranker (`co_author_playlist()`), JSON persistence, and global accessors in `src/music_recommender/graph_community.py`.
+- [x] Task 11: Add unit tests for all 5 consensus strategies, harmony/fairness metrics, and JSON persistence in `tests/test_graph_community.py`.
 - [ ] Task 12: Wire `ListeningGraphCommunityEngine` into `RecommenderService` (`src/music_recommender/service.py`) and export Prometheus metrics (`src/music_recommender/telemetry.py`).
 - [ ] Task 13: Add service and telemetry integration tests in `tests/test_service.py`.
 - [ ] Task 14: Implement `/graph/*` endpoints in `api/main.py`.
@@ -26,9 +26,9 @@
 ## 2. Acceptance Criteria Tracking
 | Criterion | Status | Verification Evidence |
 | :--- | :---: | :--- |
-| AC-1: `ListeningGraphCommunityEngine` ingests user-artist bipartite edges (and syncs from `RecommenderArtifact`), runs deterministic weighted Label Propagation community detection, and classifies user community roles accurately | `Pending` | `tests/test_graph_community.py` |
-| AC-2: `ListeningGraphCommunityEngine` computes pairwise taste-cluster overlap (Jaccard + weighted cosine) and discovers top-K taste neighbors cleanly | `Pending` | `tests/test_graph_community.py` |
-| AC-3: `ListeningGraphCommunityEngine` co-authors collaborative playlists across all 5 consensus strategies (`borda`, `weighted_mean`, `least_misery`, `most_pleasure`, `fair_round_robin`) with group harmony & fairness metrics and JSON state persistence | `Pending` | `tests/test_graph_community.py` |
+| AC-1: `ListeningGraphCommunityEngine` ingests user-artist bipartite edges (and syncs from `RecommenderArtifact`), runs deterministic weighted Label Propagation community detection, and classifies user community roles accurately | `Passed` | `tests/test_graph_community.py` (14 passed, 98% cov) |
+| AC-2: `ListeningGraphCommunityEngine` computes pairwise taste-cluster overlap (Jaccard + weighted cosine) and discovers top-K taste neighbors cleanly | `Passed` | `tests/test_graph_community.py` |
+| AC-3: `ListeningGraphCommunityEngine` co-authors collaborative playlists across all 5 consensus strategies (`borda`, `weighted_mean`, `least_misery`, `most_pleasure`, `fair_round_robin`) with group harmony & fairness metrics and JSON state persistence | `Passed` | `tests/test_graph_community.py` |
 | AC-4: `RecommenderService` exposes graph community and collaborative playlist methods and Prometheus exports graph telemetry metrics | `Pending` | `tests/test_service.py` |
 | AC-5: FastAPI `/graph/*` endpoints validate payloads, detect communities, compute taste overlap, and co-author/list collaborative playlists | `Pending` | `tests/test_api.py` |
 | AC-6: CLI commands `graph-status`, `graph-communities`, and `co-author-playlist` execute cleanly in text and `--json` modes | `Pending` | `tests/test_cli.py` |
