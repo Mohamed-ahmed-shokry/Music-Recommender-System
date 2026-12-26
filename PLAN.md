@@ -3,7 +3,24 @@
 This plan tracks completed phases, the current phase, and next steps.
 It is updated incrementally as phases land.
 
-## Current milestone (0.55.0) — ready for review (branch `phase/203-chaos-rollback-playbooks`, PR #57)
+## Current milestone (0.56.0) — in progress (branch `phase/205-graph-community-playlist`)
+
+Real-Time Listening Graph Community Detection & Collaborative Playlist Co-Authoring.
+The 0.55.0 release delivered automated canary rollback playbooks and a chaos fault-injection harness.
+This milestone equips the platform with a user-artist bipartite listening graph community detector, taste-cluster overlap engine, and collaborative playlist co-authoring consensus ranker:
+a Listening Graph Community Engine (`ListeningGraphCommunityEngine`, `ConsensusStrategy`, `CommunityRole`, `GraphEdge`, `CommunitySummary`, `TasteClusterOverlap`, `PlaylistTrackEntry`, `CollaborativePlaylist`) supporting deterministic weighted bipartite Label Propagation, pairwise Jaccard/cosine taste-cluster overlap, and 5 group consensus ranking strategies (`borda`, `weighted_mean`, `least_misery`, `most_pleasure`, `fair_round_robin`) with JSON state persistence;
+integration with `RecommenderService`, Prometheus telemetry, FastAPI `/graph/*` routes, operator CLI (`graph-status`, `graph-communities`, `co-author-playlist`), and Streamlit dashboard (`Graph & Playlists`).
+
+- Phase 205 — User-artist bipartite graph community detector & taste-cluster overlap engine (in progress).
+- Phase 206 — Collaborative playlist co-authoring consensus ranker, API/CLI/dashboard integration, and CI release (planned).
+
+## Next milestone (0.57.0) — planned
+
+Streaming Audio Feature Drift & Real-Time Acoustic Mood Fingerprinting.
+- Phase 207 — Acoustic feature stream ingestion & real-time mood fingerprint index.
+- Phase 208 — Acoustic drift detector, API/CLI/dashboard integration, and CI release.
+
+## Previous milestone (0.55.0) — shipped (branch `phase/203-chaos-rollback-playbooks`, PR #57)
 
 Automated Canary Rollback Playbooks & Chaos Fault-Injection Harness.
 The 0.54.0 release delivered a multi-modal audio/lyrics semantic vector index and hybrid ANN Recall@K evaluator.
@@ -13,12 +30,6 @@ integration with `RecommenderService`, Prometheus telemetry, FastAPI `/chaos/*` 
 
 - Phase 203 — Fault-injection chaos controller & latency/error blast-radius simulator (`chaos_rollback.py`, completed).
 - Phase 204 — Automated canary rollback triggers, API/CLI/dashboard integration, and CI release (completed).
-
-## Next milestone (0.56.0) — planned
-
-Real-Time Listening Graph Community Detection & Collaborative Playlist Co-Authoring.
-- Phase 205 — User-artist bipartite graph community detector & taste-cluster overlap engine.
-- Phase 206 — Collaborative playlist co-authoring consensus ranker, API/CLI/dashboard integration, and CI release.
 
 ## Previous milestone (0.54.0) — shipped (branch `phase/201-multimodal-vector-index`, PR #56)
 
