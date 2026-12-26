@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -16,6 +17,8 @@ from music_recommender.graph_community import (
     ListeningGraphCommunityEngine,
     PlaylistTrackEntry,
     TasteClusterOverlap,
+    get_graph_community_engine,
+    reset_graph_community_engine,
 )
 
 
@@ -198,3 +201,78 @@ def test_taste_overlap_and_neighbors() -> None:
         engine.compute_taste_overlap("u1", "ghost")
     with pytest.raises(KeyError, match="Unknown user_id"):
         engine.find_taste_neighbors("ghost")
+
+
+@pytest.mark.parametrize(
+    "strategy",
+    [
+        ConsensusStrategy.BORDA,
+        ConsensusStrategy.WEIGHTED_MEAN,
+        ConsensusStrategy.LEAST_MISERY,
+        ConsensusStrategy.MOST_PLEASURE,
+        ConsensusStrategy.FAIR_ROUND_ROBIN,
+    ],
+)
+def test_co_author_playlist_all_strategies(strategy: ConsensusStrategy) -> None:
+    engine = _build_two_cluster_engine()
+    engine.record_interaction("u1", "shared_indie", 6.0, "Shared Indie")
+    engine.record_interaction("u3", "shared_indie", 6.0, "Shared Indie")
+
+    playlist = engine.co_author_playlist(
+        ["u1", "u3"],
+        title=f"Mix {strategy.value}",
+        strategy=strategy,
+        top_k=3,
+    )
+    assert playlist.strategy == strategy
+    assert len(playlist.entries) == 3
+    assert 0.0 <= playlist.group_harmony_score <= 1.0
+    assert 0.0 <= playlist.fairness_min_satisfaction <= 1.0
+    if strategy == ConsensusStrategy.LEAST_MISERY:
+        assert playlist.entries[0].artist_id == "shared_indie"
+
+
+def test_co_author_playlist_filters_and_validation() -> None:
+    engine = _build_two_cluster_engine()
+    engine.record_interaction("u1", "bridge_hit", 5.0, "Bridge Hit")
+    engine.record_interaction("u3", "bridge_hit", 5.0, "Bridge Hit")
+
+    shared_only = engine.co_author_playlist(
+        ["u1", "u3"],
+        exclude_single_listener=True,
+        playlist_id="shared-pl",
+    )
+    assert [e.artist_id for e in shared_only.entries] == ["bridge_hit"]
+    assert engine.get_playlist("shared-pl") == shared_only
+    assert len(engine.list_playlists()) == 1
+
+    with pytest.raises(ValueError, match="at least 2"):
+        engine.co_author_playlist(["u1"])
+    with pytest.raises(ValueError, match="top_k"):
+        engine.co_author_playlist(["u1", "u2"], top_k=0)
+    with pytest.raises(KeyError, match="Unknown user_id"):
+        engine.co_author_playlist(["u1", "unknown"])
+
+
+def test_graph_state_persistence_and_singleton(tmp_path: Path) -> None:
+    engine = _build_two_cluster_engine()
+    engine.detect_communities()
+    engine.co_author_playlist(["u1", "u2"], title="Rock Sync", playlist_id="rock-sync")
+
+    state_file = tmp_path / "graph_state.json"
+    engine.save_state(state_file)
+
+    restored = ListeningGraphCommunityEngine()
+    restored.load_state(state_file)
+    assert restored.user_count == engine.user_count
+    assert restored.edge_count == engine.edge_count
+    assert len(restored.list_communities()) == len(engine.list_communities())
+    assert restored.get_playlist("rock-sync") is not None
+    assert restored.get_status()["playlists_generated"] == 1
+
+    reset_graph_community_engine()
+    g1 = get_graph_community_engine()
+    g2 = get_graph_community_engine()
+    assert g1 is g2
+    reset_graph_community_engine()
+    assert get_graph_community_engine() is not g1
