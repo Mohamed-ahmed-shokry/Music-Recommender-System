@@ -173,3 +173,28 @@ def test_community_detection_and_user_roles() -> None:
 
     with pytest.raises(KeyError, match="Unknown user_id"):
         engine.get_user_community("missing-user")
+
+
+def test_taste_overlap_and_neighbors() -> None:
+    engine = _build_two_cluster_engine()
+    same_cluster = engine.compute_taste_overlap("u1", "u2")
+    assert same_cluster.shared_community is True
+    assert same_cluster.jaccard_similarity == 1.0
+    assert same_cluster.weighted_cosine > 0.99
+    assert set(same_cluster.shared_artists) == {"rock1", "rock2"}
+
+    diff_cluster = engine.compute_taste_overlap("u1", "u3")
+    assert diff_cluster.shared_community is False
+    assert diff_cluster.jaccard_similarity == 0.0
+    assert diff_cluster.weighted_cosine == 0.0
+
+    neighbors = engine.find_taste_neighbors("u1", top_k=2)
+    assert len(neighbors) == 2
+    assert neighbors[0].user_b == "u2"
+
+    with pytest.raises(ValueError, match="top_k"):
+        engine.find_taste_neighbors("u1", top_k=0)
+    with pytest.raises(KeyError, match="Unknown user_id"):
+        engine.compute_taste_overlap("u1", "ghost")
+    with pytest.raises(KeyError, match="Unknown user_id"):
+        engine.find_taste_neighbors("ghost")
