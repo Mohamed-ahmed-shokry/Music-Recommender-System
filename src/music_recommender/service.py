@@ -153,6 +153,11 @@ from music_recommender.feature_drift import (
     FeatureDriftMonitor,
     get_global_drift_monitor,
 )
+from music_recommender.graph_community import (
+    ConsensusStrategy,
+    ListeningGraphCommunityEngine,
+    get_graph_community_engine,
+)
 from music_recommender.ltr import rank_tracks_with_ltr, rank_with_ltr
 from music_recommender.model_card import (
     ModelCardFairnessEngine,
@@ -270,6 +275,7 @@ class RecommenderService:
         model_card_engine: ModelCardFairnessEngine | None = None,
         vector_index: MultiModalVectorIndex | None = None,
         chaos_controller: ChaosRollbackController | None = None,
+        graph_engine: ListeningGraphCommunityEngine | None = None,
     ) -> None:
         self.artifact = artifact
         self.cold_start_policy = cold_start_policy
@@ -681,6 +687,12 @@ class RecommenderService:
             self.chaos_controller = chaos_controller
         else:
             self.chaos_controller = get_chaos_controller()
+        if graph_engine is not None:
+            self.graph_engine = graph_engine
+        else:
+            self.graph_engine = get_graph_community_engine()
+        if self.graph_engine.edge_count == 0 and self.artifact is not None:
+            self.graph_engine.sync_from_artifact(self.artifact)
 
     def _register_default_remediation_handlers(self) -> None:
         """Register built-in self-healing remediation handlers and fallback rules."""
@@ -2308,6 +2320,55 @@ class RecommenderService:
             dry_run=dry_run,
         )
         return record.to_dict() if record is not None else None
+
+    def get_graph_community_status(self) -> dict[str, Any]:
+        """Return listening graph community detection and playlist status."""
+        return self.graph_engine.get_status()
+
+    def detect_graph_communities(
+        self, *, max_iterations: int = 20
+    ) -> list[dict[str, Any]]:
+        """Run weighted bipartite Label Propagation community detection."""
+        return [
+            comm.to_dict()
+            for comm in self.graph_engine.detect_communities(
+                max_iterations=max_iterations
+            )
+        ]
+
+    def list_graph_communities(self) -> list[dict[str, Any]]:
+        """Return currently detected listening graph communities."""
+        return [comm.to_dict() for comm in self.graph_engine.list_communities()]
+
+    def compute_taste_cluster_overlap(
+        self, *, user_a: str, user_b: str
+    ) -> dict[str, Any]:
+        """Compute pairwise taste-cluster overlap between two users."""
+        return self.graph_engine.compute_taste_overlap(user_a, user_b).to_dict()
+
+    def co_author_collaborative_playlist(
+        self,
+        *,
+        co_authors: list[str],
+        title: str = "Collaborative Mix",
+        strategy: str = "borda",
+        top_k: int = 10,
+        exclude_single_listener: bool = False,
+        playlist_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Generate a consensus collaborative playlist for a group of co-authors."""
+        return self.graph_engine.co_author_playlist(
+            co_authors,
+            title=title,
+            strategy=ConsensusStrategy(strategy),
+            top_k=top_k,
+            exclude_single_listener=exclude_single_listener,
+            playlist_id=playlist_id,
+        ).to_dict()
+
+    def list_collaborative_playlists(self) -> list[dict[str, Any]]:
+        """Return all co-authored collaborative playlists."""
+        return [pl.to_dict() for pl in self.graph_engine.list_playlists()]
 
     def record_request(
         self,
