@@ -61,3 +61,67 @@ class GraphEdge:
             weight=float(payload.get("weight", 1.0)),
             artist_name=str(payload.get("artist_name", "")),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class CommunitySummary:
+    """Detected listening graph community summary."""
+
+    community_id: str
+    member_users: tuple[str, ...]
+    top_artists: tuple[str, ...]
+    edge_count: int
+    total_weight: float
+    cohesion_score: float
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize community summary to a JSON-compatible dictionary."""
+        return {
+            "community_id": self.community_id,
+            "member_users": list(self.member_users),
+            "member_count": len(self.member_users),
+            "top_artists": list(self.top_artists),
+            "edge_count": self.edge_count,
+            "total_weight": round(self.total_weight, 4),
+            "cohesion_score": round(self.cohesion_score, 4),
+        }
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, Any]) -> CommunitySummary:
+        """Deserialize a CommunitySummary from a dictionary."""
+        return cls(
+            community_id=str(payload["community_id"]),
+            member_users=tuple(str(u) for u in payload.get("member_users", [])),
+            top_artists=tuple(str(a) for a in payload.get("top_artists", [])),
+            edge_count=int(payload.get("edge_count", 0)),
+            total_weight=float(payload.get("total_weight", 0.0)),
+            cohesion_score=float(payload.get("cohesion_score", 0.0)),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class TasteClusterOverlap:
+    """Pairwise listening taste overlap between two users."""
+
+    user_a: str
+    user_b: str
+    shared_artists: tuple[str, ...]
+    jaccard_similarity: float
+    weighted_cosine: float
+    shared_community: bool
+    community_a: str | None = None
+    community_b: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize taste overlap to a JSON-compatible dictionary."""
+        return {
+            "user_a": self.user_a,
+            "user_b": self.user_b,
+            "shared_artists": list(self.shared_artists),
+            "shared_artist_count": len(self.shared_artists),
+            "jaccard_similarity": round(self.jaccard_similarity, 4),
+            "weighted_cosine": round(self.weighted_cosine, 4),
+            "shared_community": self.shared_community,
+            "community_a": self.community_a,
+            "community_b": self.community_b,
+        }
