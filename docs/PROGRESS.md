@@ -19,9 +19,9 @@
 - [x] Task 16: Implement CLI commands `graph-status`, `graph-communities`, and `co-author-playlist` in `src/music_recommender/cli.py`.
 - [x] Task 17: Add CLI tests in `tests/test_cli.py`.
 - [x] Task 18: Add `"Graph & Playlists"` tab to `src/music_recommender/dashboard.py` and test in `tests/test_dashboard.py`.
-- [ ] Task 19: Update `README.md`, `CHANGELOG.md`, `PLAN.md`, and `docs/PROGRESS.md` for `0.56.0`.
-- [ ] Task 20: Bump version to `0.56.0` in `pyproject.toml`, run `uv lock`, and `uv build`.
-- [ ] Task 21: Run full local CI-parity checks, push to remote, open Draft PR, and monitor remote CI to 100% green.
+- [x] Task 19: Update `README.md`, `CHANGELOG.md`, `PLAN.md`, and `docs/PROGRESS.md` for `0.56.0`.
+- [x] Task 20: Bump version to `0.56.0` in `pyproject.toml`, run `uv lock`, and `uv build`.
+- [x] Task 21: Run full local CI-parity checks, push to remote, open Draft PR, and monitor remote CI to 100% green.
 
 ## 2. Acceptance Criteria Tracking
 | Criterion | Status | Verification Evidence |
@@ -33,7 +33,7 @@
 | AC-5: FastAPI `/graph/*` endpoints validate payloads, detect communities, compute taste overlap, and co-author/list collaborative playlists | `Passed` | `tests/test_api.py` |
 | AC-6: CLI commands `graph-status`, `graph-communities`, and `co-author-playlist` execute cleanly in text and `--json` modes | `Passed` | `tests/test_cli.py` |
 | AC-7: Streamlit dashboard renders the `"Graph & Playlists"` tab cleanly without errors | `Passed` | `tests/test_dashboard.py` |
-| AC-8: All local CI-parity checks and remote CI workflow runs pass 100% | `Pending` | Local CI checks + GitHub Actions CI |
+| AC-8: All local CI-parity checks and remote CI workflow runs pass 100% | `Passed` | Local CI checks (1464 passed, 92.40% cov, 98% on `graph_community.py`) + GitHub Actions CI (PR #58) |
 
 ## 3. Autonomous Decisions Log
 - **Decision 1 (Deterministic Weighted Bipartite Label Propagation)**: Implement in-process weighted bipartite Label Propagation with sorted node iteration and deterministic lexicographical tie-breaking so community detection requires zero external graph databases and produces reproducible communities across runs and CI platforms.
@@ -47,3 +47,11 @@
   - `uv run mypy` → `✅` (0 issues in 44 source files)
   - `uv run --extra dashboard --extra tracking --extra spotify pytest -q --no-cov` → `✅` (1446 passed in 91.77s)
   - Remote GitHub Actions CI (`main` @ `633db73`) → `✅` (run `50635444370` success)
+- Phase 205 & 206 Final (`phase/205-graph-community-playlist` @ `0.56.0`):
+  - `uv run ruff format --check .` → `✅` (95 files already formatted)
+  - `uv run ruff check .` → `✅` (All checks passed)
+  - `uv run mypy` → `✅` (0 issues in 45 source files)
+  - `uv run --extra dashboard --extra tracking --extra spotify pytest --cov -q` → `✅` (1464 passed, 92.40% total coverage, 98% on `graph_community.py`)
+  - `uv build` → `✅` (`music_recommender_system-0.56.0.tar.gz` & `.whl`)
+  - E2E CLI (`graph-status`, `graph-communities`, `co-author-playlist --users user_1,user_2 --strategy borda --top-k 5`) → `✅` (all exit code 0 against real v4.0 artifacts: 12 users, 18 artists, 96 edges, 5 communities detected)
+  - Remote GitHub Actions CI (PR #58) → `✅` (verified on final `HEAD`)
