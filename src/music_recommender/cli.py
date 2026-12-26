@@ -7393,5 +7393,81 @@ def graph_communities_command(
         )
 
 
+@app.command("co-author-playlist")
+def co_author_playlist_command(
+    users: Annotated[
+        str,
+        typer.Option(
+            "--users",
+            help="Comma-separated co-author user IDs (at least 2).",
+        ),
+    ],
+    title: Annotated[
+        str,
+        typer.Option("--title", help="Collaborative playlist title."),
+    ] = "Collaborative Mix",
+    strategy: Annotated[
+        str,
+        typer.Option(
+            "--strategy",
+            help="Consensus strategy (borda, weighted_mean, least_misery, "
+            "most_pleasure, fair_round_robin).",
+        ),
+    ] = "borda",
+    top_k: Annotated[
+        int,
+        typer.Option("--top-k", help="Maximum playlist entries to include."),
+    ] = 10,
+    exclude_single_listener: Annotated[
+        bool,
+        typer.Option(
+            "--exclude-single-listener",
+            help="Only include artists listened to by at least 2 co-authors.",
+        ),
+    ] = False,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON collaborative playlist."),
+    ] = False,
+) -> None:
+    """Co-author a consensus collaborative playlist for a group of listeners."""
+    from music_recommender.graph_community import ConsensusStrategy
+
+    _service, engine = _get_graph_engine_or_service()
+    co_authors = [u.strip() for u in users.split(",") if u.strip()]
+    try:
+        playlist = engine.co_author_playlist(
+            co_authors,
+            title=title,
+            strategy=ConsensusStrategy(strategy),
+            top_k=top_k,
+            exclude_single_listener=exclude_single_listener,
+        ).to_dict()
+    except (KeyError, ValueError) as exc:
+        typer.secho(f"Playlist co-authoring failed: {exc}", fg=typer.colors.RED)
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(json.dumps(playlist, indent=2))
+        return
+
+    typer.secho(
+        f"=== Collaborative Playlist: {playlist['title']} ===",
+        bold=True,
+    )
+    typer.echo(f"Strategy:       {playlist['strategy']}")
+    typer.echo(f"Co-Authors:     {', '.join(playlist['co_authors'])}")
+    typer.echo(
+        f"Harmony / Min:  {playlist['group_harmony_score']:.4f} / "
+        f"{playlist['fairness_min_satisfaction']:.4f}"
+    )
+    for idx, entry in enumerate(playlist["entries"], start=1):
+        typer.echo(
+            f"  {idx}. {entry['artist_name']} ({entry['artist_id']}) "
+            f"— score={entry['consensus_score']:.3f}, "
+            f"supporters={entry['supporter_count']}"
+        )
+
+
 if __name__ == "__main__":
     app()  # pragma: no cover - CLI entry point invoked by `python -m`
