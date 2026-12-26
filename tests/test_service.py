@@ -3094,3 +3094,42 @@ def test_service_chaos_rollback_and_telemetry_integration(tmp_path: Path) -> Non
     assert "music_recommender_chaos_active_rules 1" in prom_text
     assert "music_recommender_chaos_injections_total 1" in prom_text
     assert "music_recommender_chaos_rollbacks_executed_total 1" in prom_text
+
+
+def test_service_graph_community_and_telemetry_integration(tmp_path: Path) -> None:
+    from music_recommender.graph_community import ListeningGraphCommunityEngine
+    from music_recommender.telemetry import export_prometheus_metrics
+
+    service = create_service(tmp_path)
+    service.graph_engine = ListeningGraphCommunityEngine()
+    synced = service.graph_engine.sync_from_artifact(service.artifact)
+    assert synced > 0
+
+    communities = service.detect_graph_communities(max_iterations=15)
+    assert len(communities) >= 1
+    assert len(service.list_graph_communities()) == len(communities)
+
+    users = sorted(service.artifact.mappings["user_id_to_index"].keys())
+    overlap = service.compute_taste_cluster_overlap(user_a=users[0], user_b=users[1])
+    assert overlap["user_a"] == users[0]
+    assert overlap["user_b"] == users[1]
+
+    playlist = service.co_author_collaborative_playlist(
+        co_authors=users[:2],
+        title="Service Collab Mix",
+        strategy="borda",
+        top_k=5,
+    )
+    assert playlist["title"] == "Service Collab Mix"
+    assert len(playlist["entries"]) >= 1
+    assert len(service.list_collaborative_playlists()) == 1
+
+    status = service.get_graph_community_status()
+    assert status["edges_total"] == synced
+    assert status["communities_detected"] == len(communities)
+    assert status["playlists_generated"] == 1
+
+    prom_text = export_prometheus_metrics(service)
+    assert f"music_recommender_graph_communities_total {len(communities)}" in prom_text
+    assert f"music_recommender_graph_edges_total {synced}" in prom_text
+    assert "music_recommender_collaborative_playlists_total 1" in prom_text
