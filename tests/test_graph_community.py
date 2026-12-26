@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
+from scipy.sparse import csr_matrix
 
 from music_recommender.graph_community import (
     CollaborativePlaylist,
@@ -10,6 +13,7 @@ from music_recommender.graph_community import (
     CommunitySummary,
     ConsensusStrategy,
     GraphEdge,
+    ListeningGraphCommunityEngine,
     PlaylistTrackEntry,
     TasteClusterOverlap,
 )
@@ -93,3 +97,79 @@ def test_collaborative_playlist_roundtrip() -> None:
     restored = CollaborativePlaylist.from_dict(playlist.to_dict())
     assert restored == playlist
     assert playlist.to_dict()["entry_count"] == 1
+
+
+def _build_two_cluster_engine() -> ListeningGraphCommunityEngine:
+    engine = ListeningGraphCommunityEngine()
+    # Cluster 1: rock listeners u1, u2
+    engine.record_interaction("u1", "rock1", 10.0, "Rock Band 1")
+    engine.record_interaction("u1", "rock2", 8.0, "Rock Band 2")
+    engine.record_interaction("u2", "rock1", 9.0, "Rock Band 1")
+    engine.record_interaction("u2", "rock2", 7.0, "Rock Band 2")
+    # Cluster 2: jazz listeners u3, u4
+    engine.record_interaction("u3", "jazz1", 10.0, "Jazz Trio 1")
+    engine.record_interaction("u3", "jazz2", 8.0, "Jazz Trio 2")
+    engine.record_interaction("u4", "jazz1", 9.0, "Jazz Trio 1")
+    engine.record_interaction("u4", "jazz2", 7.0, "Jazz Trio 2")
+    return engine
+
+
+def test_engine_ingestion_and_artifact_sync() -> None:
+    engine = ListeningGraphCommunityEngine()
+    e1 = engine.record_interaction("u1", "a1", 2.0, "Artist 1")
+    e2 = engine.record_interaction("u1", "a1", 3.0)
+    assert e1.weight == 2.0
+    assert e2.weight == 5.0
+    assert e2.artist_name == "Artist 1"
+    assert engine.user_count == 1
+    assert engine.artist_count == 1
+    assert engine.edge_count == 1
+
+    matrix = csr_matrix([[4.0, 0.0], [1.0, 2.0]])
+    artifact = SimpleNamespace(
+        user_item_matrix=matrix,
+        mappings={
+            "index_to_user_id": {0: "u10", 1: "u11"},
+            "index_to_artist_id": {0: "a10", 1: "a11"},
+            "artist_id_to_name": {"a10": "Ten", "a11": "Eleven"},
+        },
+    )
+    synced = engine.sync_from_artifact(artifact)
+    assert synced == 3
+    assert engine.user_count == 3
+    assert engine.artist_count == 3
+    assert engine.sync_from_artifact(SimpleNamespace()) == 0
+
+
+def test_community_detection_and_user_roles() -> None:
+    empty = ListeningGraphCommunityEngine()
+    assert empty.detect_communities() == []
+    with pytest.raises(ValueError, match="max_iterations"):
+        empty.detect_communities(max_iterations=0)
+
+    engine = _build_two_cluster_engine()
+    # Bridge user u5 listens to both rock and jazz
+    engine.record_interaction("u5", "rock1", 5.0, "Rock Band 1")
+    engine.record_interaction("u5", "jazz1", 4.0, "Jazz Trio 1")
+    # Peripheral user u6 listens to a single rock artist
+    engine.record_interaction("u6", "rock2", 1.0, "Rock Band 2")
+
+    communities = engine.detect_communities()
+    assert len(communities) == 2
+    assert len(engine.list_communities()) == 2
+    status = engine.get_status()
+    assert status["communities_detected"] == 2
+    assert status["detections_run"] == 1
+    assert status["last_modularity"] > 0.0
+
+    u1_info = engine.get_user_community("u1")
+    u3_info = engine.get_user_community("u3")
+    u5_info = engine.get_user_community("u5")
+    u6_info = engine.get_user_community("u6")
+    assert u1_info["community_id"] != u3_info["community_id"]
+    assert u1_info["role"] == CommunityRole.CORE.value
+    assert u5_info["role"] == CommunityRole.BRIDGE.value
+    assert u6_info["role"] == CommunityRole.PERIPHERAL.value
+
+    with pytest.raises(KeyError, match="Unknown user_id"):
+        engine.get_user_community("missing-user")
