@@ -980,6 +980,10 @@ def test_dashboard_renders_all_product_workflows() -> None:
         "Fault Injections",
         "Rollback Playbooks",
         "Rollbacks Executed",
+        "Users Tracked",
+        "Graph Edges",
+        "Communities",
+        "Collab Playlists",
     ]
 
 
