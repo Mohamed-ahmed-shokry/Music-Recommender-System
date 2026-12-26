@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import threading
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -217,3 +218,114 @@ class CollaborativePlaylist:
             ),
             created_at=str(payload.get("created_at", "")),
         )
+
+
+class ListeningGraphCommunityEngine:
+    """Bipartite listening graph community detector and playlist co-authoring engine."""
+
+    def __init__(self) -> None:
+        self._lock = threading.RLock()
+        self._user_artists: dict[str, dict[str, float]] = {}
+        self._artist_users: dict[str, dict[str, float]] = {}
+        self._artist_names: dict[str, str] = {}
+        self._user_communities: dict[str, str] = {}
+        self._artist_communities: dict[str, str] = {}
+        self._communities: dict[str, CommunitySummary] = {}
+        self._playlists: dict[str, CollaborativePlaylist] = {}
+        self._detections_run: int = 0
+        self._playlists_generated: int = 0
+        self._last_modularity: float = 0.0
+
+    @property
+    def user_count(self) -> int:
+        """Number of distinct users in the listening graph."""
+        with self._lock:
+            return len(self._user_artists)
+
+    @property
+    def artist_count(self) -> int:
+        """Number of distinct artists in the listening graph."""
+        with self._lock:
+            return len(self._artist_users)
+
+    @property
+    def edge_count(self) -> int:
+        """Total number of user-artist edges in the listening graph."""
+        with self._lock:
+            return sum(len(artists) for artists in self._user_artists.values())
+
+    def record_interaction(
+        self,
+        user_id: str,
+        artist_id: str,
+        weight: float = 1.0,
+        artist_name: str = "",
+    ) -> GraphEdge:
+        """Add or accumulate a weighted user-artist edge in the bipartite graph."""
+        edge = GraphEdge(
+            user_id=user_id.strip(),
+            artist_id=artist_id.strip(),
+            weight=weight,
+            artist_name=artist_name.strip(),
+        )
+        with self._lock:
+            user_map = self._user_artists.setdefault(edge.user_id, {})
+            new_weight = user_map.get(edge.artist_id, 0.0) + edge.weight
+            user_map[edge.artist_id] = new_weight
+            artist_map = self._artist_users.setdefault(edge.artist_id, {})
+            artist_map[edge.user_id] = new_weight
+            if edge.artist_name:
+                self._artist_names[edge.artist_id] = edge.artist_name
+            elif edge.artist_id not in self._artist_names:
+                self._artist_names[edge.artist_id] = edge.artist_id
+            return GraphEdge(
+                user_id=edge.user_id,
+                artist_id=edge.artist_id,
+                weight=new_weight,
+                artist_name=self._artist_names[edge.artist_id],
+            )
+
+    def sync_from_artifact(self, artifact: Any) -> int:
+        """Populate bipartite listening edges from a RecommenderArtifact."""
+        matrix = getattr(artifact, "user_item_matrix", None)
+        mappings = getattr(artifact, "mappings", {}) or {}
+        idx_to_user = mappings.get("index_to_user_id", {}) or {}
+        idx_to_artist = mappings.get("index_to_artist_id", {}) or {}
+        id_to_name = mappings.get("artist_id_to_name", {}) or {}
+        if matrix is None or not hasattr(matrix, "tocoo"):
+            return 0
+
+        coo = matrix.tocoo()
+        synced = 0
+        with self._lock:
+            for row_idx, col_idx, val in zip(coo.row, coo.col, coo.data, strict=False):
+                weight = float(val)
+                if not math.isfinite(weight) or weight <= 0.0:
+                    continue
+                uid = idx_to_user.get(int(row_idx))
+                aid = idx_to_artist.get(int(col_idx))
+                if uid is None or aid is None:
+                    continue
+                aid_str = str(aid)
+                self.record_interaction(
+                    user_id=str(uid),
+                    artist_id=aid_str,
+                    weight=weight,
+                    artist_name=str(id_to_name.get(aid_str, aid_str)),
+                )
+                synced += 1
+        return synced
+
+    def get_status(self) -> dict[str, Any]:
+        """Return operational status of the listening graph and playlist engine."""
+        with self._lock:
+            return {
+                "users_tracked": len(self._user_artists),
+                "artists_tracked": len(self._artist_users),
+                "edges_total": sum(len(a) for a in self._user_artists.values()),
+                "communities_detected": len(self._communities),
+                "detections_run": self._detections_run,
+                "last_modularity": round(self._last_modularity, 4),
+                "playlists_generated": self._playlists_generated,
+                "playlists_stored": len(self._playlists),
+            }
