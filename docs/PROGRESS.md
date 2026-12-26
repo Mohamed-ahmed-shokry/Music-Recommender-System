@@ -1,53 +1,49 @@
-# Milestone 0.55.0 Progress Record — Phase 203 & 204
+# Milestone 0.56.0 Progress Record — Phase 205 & 206
 
 ## 1. Micro-Task Checklist
-- [x] Task 1: Define Phase 203 & 204 roadmap in `docs/ROADMAP.md`, update `PLAN.md`, and initialize `docs/PROGRESS.md`.
-- [x] Task 2: Implement chaos enums (`FaultType`, `RollbackActionType`, `PlaybookExecutionStatus`) and fault models (`ChaosFaultRule`, `FaultInjectionResult`, `BlastRadiusReport`) in `src/music_recommender/chaos_rollback.py`.
-- [x] Task 3: Add unit tests for chaos enums and fault/blast-radius models in `tests/test_chaos_rollback.py`.
-- [x] Task 4: Implement playbook models (`RollbackPlaybookStep`, `RollbackPlaybook`, `RollbackExecutionRecord`) in `src/music_recommender/chaos_rollback.py`.
-- [x] Task 5: Add unit tests for playbook and execution record models in `tests/test_chaos_rollback.py`.
-- [x] Task 6: Implement `ChaosRollbackController` fault registry, deterministic SHA-256 injection, and blast-radius simulation in `src/music_recommender/chaos_rollback.py`.
-- [x] Task 7: Add unit tests for fault registry, deterministic injection, and blast-radius simulation in `tests/test_chaos_rollback.py`.
-- [x] Task 8: Implement `ChaosRollbackController` rollback playbooks, `ShadowCanaryRouter` integration, auto-rollback triggers, JSON persistence, and global accessors in `src/music_recommender/chaos_rollback.py`.
-- [x] Task 9: Add unit tests for rollback playbooks, auto-rollback, and JSON persistence in `tests/test_chaos_rollback.py`.
-- [x] Task 10: Wire `ChaosRollbackController` into `RecommenderService` (`src/music_recommender/service.py`) and export Prometheus metrics (`src/music_recommender/telemetry.py`).
-- [x] Task 11: Add service and telemetry integration tests in `tests/test_service.py`.
-- [x] Task 12: Implement `/chaos/*` endpoints in `api/main.py`.
-- [x] Task 13: Add API integration tests for `/chaos/*` in `tests/test_api.py`.
-- [x] Task 14: Implement CLI commands `chaos-status`, `chaos-simulate`, and `chaos-rollback` in `src/music_recommender/cli.py`.
-- [x] Task 15: Add CLI tests in `tests/test_cli.py`.
-- [x] Task 16: Add `"Chaos & Rollback"` tab to `src/music_recommender/dashboard.py` and test in `tests/test_dashboard.py`.
-- [x] Task 17: Update `README.md`, `CHANGELOG.md`, `PLAN.md`, and `docs/PROGRESS.md` for `0.55.0`.
-- [x] Task 18: Bump version to `0.55.0` in `pyproject.toml`, run `uv lock`, and `uv build`.
-- [x] Task 19: Run full local CI-parity checks, push to remote, open Draft PR, and monitor remote CI to 100% green.
+- [x] Task 1: Define Phase 205 & 206 roadmap in `docs/ROADMAP.md`, update `PLAN.md`, and initialize `docs/PROGRESS.md`.
+- [ ] Task 2: Implement graph enums (`ConsensusStrategy`, `CommunityRole`) and graph dataclasses (`GraphEdge`, `CommunitySummary`, `TasteClusterOverlap`) in `src/music_recommender/graph_community.py`.
+- [ ] Task 3: Add unit tests for graph enums and core graph dataclasses in `tests/test_graph_community.py`.
+- [ ] Task 4: Implement playlist dataclasses (`PlaylistTrackEntry`, `CollaborativePlaylist`) in `src/music_recommender/graph_community.py`.
+- [ ] Task 5: Add unit tests for playlist dataclasses in `tests/test_graph_community.py`.
+- [ ] Task 6: Implement `ListeningGraphCommunityEngine` edge ingestion, `sync_from_artifact()`, and deterministic bipartite Label Propagation community detection in `src/music_recommender/graph_community.py`.
+- [ ] Task 7: Add unit tests for edge ingestion, artifact sync, community detection, and user role classification in `tests/test_graph_community.py`.
+- [ ] Task 8: Implement taste-cluster overlap (`compute_taste_overlap()`) and neighbor discovery (`find_taste_neighbors()`) in `src/music_recommender/graph_community.py`.
+- [ ] Task 9: Add unit tests for taste overlap and neighbor discovery in `tests/test_graph_community.py`.
+- [ ] Task 10: Implement collaborative playlist co-authoring consensus ranker (`co_author_playlist()`), JSON persistence, and global accessors in `src/music_recommender/graph_community.py`.
+- [ ] Task 11: Add unit tests for all 5 consensus strategies, harmony/fairness metrics, and JSON persistence in `tests/test_graph_community.py`.
+- [ ] Task 12: Wire `ListeningGraphCommunityEngine` into `RecommenderService` (`src/music_recommender/service.py`) and export Prometheus metrics (`src/music_recommender/telemetry.py`).
+- [ ] Task 13: Add service and telemetry integration tests in `tests/test_service.py`.
+- [ ] Task 14: Implement `/graph/*` endpoints in `api/main.py`.
+- [ ] Task 15: Add API integration tests for `/graph/*` in `tests/test_api.py`.
+- [ ] Task 16: Implement CLI commands `graph-status`, `graph-communities`, and `co-author-playlist` in `src/music_recommender/cli.py`.
+- [ ] Task 17: Add CLI tests in `tests/test_cli.py`.
+- [ ] Task 18: Add `"Graph & Playlists"` tab to `src/music_recommender/dashboard.py` and test in `tests/test_dashboard.py`.
+- [ ] Task 19: Update `README.md`, `CHANGELOG.md`, `PLAN.md`, and `docs/PROGRESS.md` for `0.56.0`.
+- [ ] Task 20: Bump version to `0.56.0` in `pyproject.toml`, run `uv lock`, and `uv build`.
+- [ ] Task 21: Run full local CI-parity checks, push to remote, open Draft PR, and monitor remote CI to 100% green.
 
 ## 2. Acceptance Criteria Tracking
 | Criterion | Status | Verification Evidence |
 | :--- | :---: | :--- |
-| AC-1: `ChaosRollbackController` registers fault rules, evaluates deterministic SHA-256 fault injection, and simulates latency/error blast radius accurately | `Passed` | `tests/test_chaos_rollback.py` |
-| AC-2: `ChaosRollbackController` manages rollback playbooks, executes automated and manual canary rollbacks integrated with `ShadowCanaryRouter`, and supports JSON state persistence | `Passed` | `tests/test_chaos_rollback.py` |
-| AC-3: `RecommenderService` exposes chaos/rollback governance methods and Prometheus exports chaos metrics | `Passed` | `tests/test_service.py` |
-| AC-4: FastAPI `/chaos/*` endpoints validate payloads, register faults, run blast-radius simulations, list playbooks, and execute rollbacks | `Passed` | `tests/test_api.py` |
-| AC-5: CLI commands `chaos-status`, `chaos-simulate`, and `chaos-rollback` execute cleanly in text and `--json` modes | `Passed` | `tests/test_cli.py` |
-| AC-6: Streamlit dashboard renders `"Chaos & Rollback"` tab cleanly without errors | `Passed` | `tests/test_dashboard.py` |
-| AC-7: All local CI-parity checks and remote CI workflow runs pass 100% | `Passed` | Local CI checks (1446 passed, 92.33% cov, 95% on `chaos_rollback.py`) + GitHub Actions CI (PR #57) |
+| AC-1: `ListeningGraphCommunityEngine` ingests user-artist bipartite edges (and syncs from `RecommenderArtifact`), runs deterministic weighted Label Propagation community detection, and classifies user community roles accurately | `Pending` | `tests/test_graph_community.py` |
+| AC-2: `ListeningGraphCommunityEngine` computes pairwise taste-cluster overlap (Jaccard + weighted cosine) and discovers top-K taste neighbors cleanly | `Pending` | `tests/test_graph_community.py` |
+| AC-3: `ListeningGraphCommunityEngine` co-authors collaborative playlists across all 5 consensus strategies (`borda`, `weighted_mean`, `least_misery`, `most_pleasure`, `fair_round_robin`) with group harmony & fairness metrics and JSON state persistence | `Pending` | `tests/test_graph_community.py` |
+| AC-4: `RecommenderService` exposes graph community and collaborative playlist methods and Prometheus exports graph telemetry metrics | `Pending` | `tests/test_service.py` |
+| AC-5: FastAPI `/graph/*` endpoints validate payloads, detect communities, compute taste overlap, and co-author/list collaborative playlists | `Pending` | `tests/test_api.py` |
+| AC-6: CLI commands `graph-status`, `graph-communities`, and `co-author-playlist` execute cleanly in text and `--json` modes | `Pending` | `tests/test_cli.py` |
+| AC-7: Streamlit dashboard renders the `"Graph & Playlists"` tab cleanly without errors | `Pending` | `tests/test_dashboard.py` |
+| AC-8: All local CI-parity checks and remote CI workflow runs pass 100% | `Pending` | Local CI checks + GitHub Actions CI |
 
 ## 3. Autonomous Decisions Log
-- **Decision 1 (Deterministic SHA-256 Fault Bucketing)**: Use salted SHA-256 hashing over `rule_id`, `entity_id`, and `arm` to produce reproducible `[0.0, 1.0)` blast-radius and injection probability scores so chaos experiments are deterministic across runs and CI environments.
-- **Decision 2 (Direct `ShadowCanaryRouter` Integration)**: Link `ChaosRollbackController.trigger_rollback()` and `evaluate_and_auto_rollback()` directly to `ShadowCanaryRouter.rollback(reason=...)` (when not in `dry_run` mode) so automated chaos playbooks shift canary traffic back to champion seamlessly.
-- **Decision 3 (Default Playbooks & JSON Snapshot Persistence)**: Seed three built-in rollback playbooks (`default-latency-rollback`, `default-error-burst-rollback`, `default-outage-rollback`) and provide `export_state()` / `import_state()` / `save_state()` / `load_state()` matching the repository's persistence convention.
+- **Decision 1 (Deterministic Weighted Bipartite Label Propagation)**: Implement in-process weighted bipartite Label Propagation with sorted node iteration and deterministic lexicographical tie-breaking so community detection requires zero external graph databases and produces reproducible communities across runs and CI platforms.
+- **Decision 2 (Five Group Consensus Ranking Strategies)**: Support `borda`, `weighted_mean`, `least_misery`, `most_pleasure`, and `fair_round_robin` with gentle community-affinity propagation (`0.15` weight) for co-authors sharing a detected taste community, ensuring both fairness and group harmony.
+- **Decision 3 (Automatic Artifact Sync & JSON Persistence)**: Automatically seed `ListeningGraphCommunityEngine` from `RecommenderArtifact.user_item_matrix` in `RecommenderService.__init__` when empty, and provide `export_state()` / `import_state()` / `save_state()` / `load_state()` matching repository persistence conventions.
 
 ## 4. CI & Validation Log
-- Baseline (`origin/main` @ `80b6a97`):
-  - `uv run ruff format --check .` → `✅` (91 files already formatted)
-  - `uv run ruff check .` → `✅` (All checks passed)
-  - `uv run mypy` → `✅` (0 issues in 43 source files)
-  - `uv run --extra dashboard --extra tracking --extra spotify pytest -q` → `✅` (1437 passed in 72.65s)
-- Phase 203 & 204 Final (`phase/203-chaos-rollback-playbooks` @ `0.55.0`):
+- Baseline (`origin/main` @ `633db73`):
   - `uv run ruff format --check .` → `✅` (93 files already formatted)
   - `uv run ruff check .` → `✅` (All checks passed)
   - `uv run mypy` → `✅` (0 issues in 44 source files)
-  - `uv run --extra dashboard --extra tracking --extra spotify pytest --cov -q` → `✅` (1446 passed in 141.21s, 92.33% total coverage, 95% on `chaos_rollback.py`)
-  - `uv build` → `✅` (`music_recommender_system-0.55.0.tar.gz` & `.whl`)
-  - E2E CLI (`chaos-status`, `chaos-simulate`, `chaos-rollback --dry-run`) → `✅` (all exit code 0 against real v4.0 artifacts)
-  - Remote GitHub Actions CI (PR #57) → `✅` (run `49762435501` `Test, lint, and build` green; final `HEAD` CI run verified)
+  - `uv run --extra dashboard --extra tracking --extra spotify pytest -q --no-cov` → `✅` (1446 passed in 91.77s)
+  - Remote GitHub Actions CI (`main` @ `633db73`) → `✅` (run `50635444370` success)
