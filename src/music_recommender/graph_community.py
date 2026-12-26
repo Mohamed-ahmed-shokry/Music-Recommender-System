@@ -329,3 +329,155 @@ class ListeningGraphCommunityEngine:
                 "playlists_generated": self._playlists_generated,
                 "playlists_stored": len(self._playlists),
             }
+
+    def detect_communities(self, max_iterations: int = 20) -> list[CommunitySummary]:
+        """Run deterministic weighted bipartite Label Propagation detection."""
+        if max_iterations < 1:
+            raise ValueError("max_iterations must be >= 1")
+        with self._lock:
+            self._detections_run += 1
+            if not self._user_artists:
+                self._user_communities.clear()
+                self._artist_communities.clear()
+                self._communities.clear()
+                self._last_modularity = 0.0
+                return []
+
+            sorted_users = sorted(self._user_artists)
+            sorted_artists = sorted(self._artist_users)
+            user_labels: dict[str, str] = {u: u for u in sorted_users}
+            artist_labels: dict[str, str] = {}
+
+            for _ in range(max_iterations):
+                changed = False
+                for aid in sorted_artists:
+                    scores: dict[str, float] = {}
+                    for uid, weight in self._artist_users[aid].items():
+                        lbl = user_labels[uid]
+                        scores[lbl] = scores.get(lbl, 0.0) + weight
+                    best_lbl = min(scores, key=lambda lbl: (-scores[lbl], lbl))
+                    if artist_labels.get(aid) != best_lbl:
+                        artist_labels[aid] = best_lbl
+                        changed = True
+
+                for uid in sorted_users:
+                    scores = {}
+                    for aid, weight in self._user_artists[uid].items():
+                        lbl = artist_labels[aid]
+                        scores[lbl] = scores.get(lbl, 0.0) + weight
+                    best_lbl = min(scores, key=lambda lbl: (-scores[lbl], lbl))
+                    if user_labels[uid] != best_lbl:
+                        user_labels[uid] = best_lbl
+                        changed = True
+
+                if not changed:
+                    break
+
+            grouped_users: dict[str, list[str]] = {}
+            for uid, lbl in user_labels.items():
+                grouped_users.setdefault(lbl, []).append(uid)
+
+            ordered_raw = sorted(
+                grouped_users.keys(),
+                key=lambda lbl: (-len(grouped_users[lbl]), min(grouped_users[lbl])),
+            )
+            canonical_map = {
+                raw: f"community-{idx}" for idx, raw in enumerate(ordered_raw, start=1)
+            }
+            self._user_communities = {
+                uid: canonical_map[lbl] for uid, lbl in user_labels.items()
+            }
+            self._artist_communities = {
+                aid: canonical_map.get(lbl, "community-1")
+                for aid, lbl in artist_labels.items()
+            }
+
+            total_graph_weight = sum(
+                w for artists in self._user_artists.values() for w in artists.values()
+            )
+            summaries: list[CommunitySummary] = []
+            self._communities.clear()
+            modularity_acc = 0.0
+
+            for raw_lbl in ordered_raw:
+                cid = canonical_map[raw_lbl]
+                members = tuple(sorted(grouped_users[raw_lbl]))
+                artist_weights: dict[str, float] = {}
+                intra_weight = 0.0
+                incident_weight = 0.0
+                edge_cnt = 0
+                for uid in members:
+                    for aid, w in self._user_artists[uid].items():
+                        edge_cnt += 1
+                        incident_weight += w
+                        artist_weights[aid] = artist_weights.get(aid, 0.0) + w
+                        if self._artist_communities.get(aid) == cid:
+                            intra_weight += w
+
+                top_artists = tuple(
+                    aid
+                    for aid, _ in sorted(
+                        artist_weights.items(), key=lambda kv: (-kv[1], kv[0])
+                    )[:5]
+                )
+                cohesion = (
+                    intra_weight / incident_weight if incident_weight > 0 else 0.0
+                )
+                if total_graph_weight > 0:
+                    e_ii = intra_weight / total_graph_weight
+                    a_i = incident_weight / total_graph_weight
+                    modularity_acc += e_ii - (a_i * a_i)
+
+                summary = CommunitySummary(
+                    community_id=cid,
+                    member_users=members,
+                    top_artists=top_artists,
+                    edge_count=edge_cnt,
+                    total_weight=incident_weight,
+                    cohesion_score=cohesion,
+                )
+                self._communities[cid] = summary
+                summaries.append(summary)
+
+            self._last_modularity = max(-0.5, min(1.0, modularity_acc))
+            return summaries
+
+    def list_communities(self) -> list[CommunitySummary]:
+        """Return currently detected communities ordered by canonical ID."""
+        with self._lock:
+            return list(self._communities.values())
+
+    def get_user_community(self, user_id: str) -> dict[str, Any]:
+        """Return community assignment, structural role, and peer users for a user."""
+        with self._lock:
+            if user_id not in self._user_artists:
+                raise KeyError(f"Unknown user_id: {user_id}")
+            if not self._communities:
+                self.detect_communities()
+            cid = self._user_communities[user_id]
+            summary = self._communities[cid]
+            user_edges = self._user_artists[user_id]
+            total_w = sum(user_edges.values())
+            touched_comms = {
+                self._artist_communities.get(aid, cid) for aid in user_edges
+            }
+            intra_w = sum(
+                w
+                for aid, w in user_edges.items()
+                if self._artist_communities.get(aid) == cid
+            )
+            intra_ratio = intra_w / total_w if total_w > 0 else 0.0
+            if len(user_edges) <= 1:
+                role = CommunityRole.PERIPHERAL
+            elif len(touched_comms) >= 2 and intra_ratio < 0.7:
+                role = CommunityRole.BRIDGE
+            else:
+                role = CommunityRole.CORE
+            return {
+                "user_id": user_id,
+                "community_id": cid,
+                "role": role.value,
+                "intra_community_ratio": round(intra_ratio, 4),
+                "peer_users": [u for u in summary.member_users if u != user_id],
+                "top_artists": list(summary.top_artists),
+            }
