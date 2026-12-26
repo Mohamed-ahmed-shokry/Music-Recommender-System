@@ -3,7 +3,7 @@
 This plan tracks completed phases, the current phase, and next steps.
 It is updated incrementally as phases land.
 
-## Current milestone (0.56.0) — in progress (branch `phase/205-graph-community-playlist`)
+## Current milestone (0.56.0) — ready for review (branch `phase/205-graph-community-playlist`)
 
 Real-Time Listening Graph Community Detection & Collaborative Playlist Co-Authoring.
 The 0.55.0 release delivered automated canary rollback playbooks and a chaos fault-injection harness.
@@ -11,8 +11,8 @@ This milestone equips the platform with a user-artist bipartite listening graph 
 a Listening Graph Community Engine (`ListeningGraphCommunityEngine`, `ConsensusStrategy`, `CommunityRole`, `GraphEdge`, `CommunitySummary`, `TasteClusterOverlap`, `PlaylistTrackEntry`, `CollaborativePlaylist`) supporting deterministic weighted bipartite Label Propagation, pairwise Jaccard/cosine taste-cluster overlap, and 5 group consensus ranking strategies (`borda`, `weighted_mean`, `least_misery`, `most_pleasure`, `fair_round_robin`) with JSON state persistence;
 integration with `RecommenderService`, Prometheus telemetry, FastAPI `/graph/*` routes, operator CLI (`graph-status`, `graph-communities`, `co-author-playlist`), and Streamlit dashboard (`Graph & Playlists`).
 
-- Phase 205 — User-artist bipartite graph community detector & taste-cluster overlap engine (in progress).
-- Phase 206 — Collaborative playlist co-authoring consensus ranker, API/CLI/dashboard integration, and CI release (planned).
+- Phase 205 — User-artist bipartite graph community detector & taste-cluster overlap engine (`graph_community.py`, completed).
+- Phase 206 — Collaborative playlist co-authoring consensus ranker, API/CLI/dashboard integration, and CI release (completed).
 
 ## Next milestone (0.57.0) — planned
 
