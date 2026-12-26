@@ -481,3 +481,62 @@ class ListeningGraphCommunityEngine:
                 "peer_users": [u for u in summary.member_users if u != user_id],
                 "top_artists": list(summary.top_artists),
             }
+
+    def compute_taste_overlap(self, user_a: str, user_b: str) -> TasteClusterOverlap:
+        """Compute Jaccard, weighted cosine, and community overlap for two users."""
+        with self._lock:
+            if user_a not in self._user_artists:
+                raise KeyError(f"Unknown user_id: {user_a}")
+            if user_b not in self._user_artists:
+                raise KeyError(f"Unknown user_id: {user_b}")
+            if not self._communities:
+                self.detect_communities()
+
+            edges_a = self._user_artists[user_a]
+            edges_b = self._user_artists[user_b]
+            keys_a = set(edges_a)
+            keys_b = set(edges_b)
+            shared = sorted(keys_a & keys_b)
+            union = keys_a | keys_b
+            jaccard = len(shared) / len(union) if union else 0.0
+
+            dot = sum(edges_a[aid] * edges_b[aid] for aid in shared)
+            norm_a = math.sqrt(sum(w * w for w in edges_a.values()))
+            norm_b = math.sqrt(sum(w * w for w in edges_b.values()))
+            cosine = dot / (norm_a * norm_b) if norm_a > 0.0 and norm_b > 0.0 else 0.0
+
+            comm_a = self._user_communities.get(user_a)
+            comm_b = self._user_communities.get(user_b)
+            return TasteClusterOverlap(
+                user_a=user_a,
+                user_b=user_b,
+                shared_artists=tuple(shared),
+                jaccard_similarity=jaccard,
+                weighted_cosine=cosine,
+                shared_community=(comm_a is not None and comm_a == comm_b),
+                community_a=comm_a,
+                community_b=comm_b,
+            )
+
+    def find_taste_neighbors(
+        self, user_id: str, top_k: int = 5
+    ) -> list[TasteClusterOverlap]:
+        """Return top-K most similar users ranked by weighted cosine and Jaccard."""
+        if top_k < 1:
+            raise ValueError("top_k must be >= 1")
+        with self._lock:
+            if user_id not in self._user_artists:
+                raise KeyError(f"Unknown user_id: {user_id}")
+            overlaps = [
+                self.compute_taste_overlap(user_id, other)
+                for other in sorted(self._user_artists)
+                if other != user_id
+            ]
+            overlaps.sort(
+                key=lambda item: (
+                    -item.weighted_cosine,
+                    -item.jaccard_similarity,
+                    item.user_b,
+                )
+            )
+            return overlaps[:top_k]
