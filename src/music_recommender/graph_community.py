@@ -125,3 +125,95 @@ class TasteClusterOverlap:
             "community_a": self.community_a,
             "community_b": self.community_b,
         }
+
+
+@dataclass(frozen=True, slots=True)
+class PlaylistTrackEntry:
+    """Single artist entry inside a co-authored collaborative playlist."""
+
+    artist_id: str
+    artist_name: str
+    consensus_score: float
+    supporter_count: int
+    supporter_users: tuple[str, ...]
+    min_user_affinity: float
+    max_user_affinity: float
+    community_id: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize playlist entry to a JSON-compatible dictionary."""
+        return {
+            "artist_id": self.artist_id,
+            "artist_name": self.artist_name,
+            "consensus_score": round(self.consensus_score, 4),
+            "supporter_count": self.supporter_count,
+            "supporter_users": list(self.supporter_users),
+            "min_user_affinity": round(self.min_user_affinity, 4),
+            "max_user_affinity": round(self.max_user_affinity, 4),
+            "community_id": self.community_id,
+        }
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, Any]) -> PlaylistTrackEntry:
+        """Deserialize a PlaylistTrackEntry from a dictionary."""
+        return cls(
+            artist_id=str(payload["artist_id"]),
+            artist_name=str(payload.get("artist_name", payload["artist_id"])),
+            consensus_score=float(payload.get("consensus_score", 0.0)),
+            supporter_count=int(payload.get("supporter_count", 0)),
+            supporter_users=tuple(str(u) for u in payload.get("supporter_users", [])),
+            min_user_affinity=float(payload.get("min_user_affinity", 0.0)),
+            max_user_affinity=float(payload.get("max_user_affinity", 0.0)),
+            community_id=(
+                str(payload["community_id"])
+                if payload.get("community_id") is not None
+                else None
+            ),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class CollaborativePlaylist:
+    """Collaborative playlist co-authored by multiple users via consensus ranking."""
+
+    playlist_id: str
+    title: str
+    co_authors: tuple[str, ...]
+    strategy: ConsensusStrategy
+    entries: tuple[PlaylistTrackEntry, ...]
+    group_harmony_score: float
+    fairness_min_satisfaction: float
+    created_at: str
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize collaborative playlist to a JSON-compatible dictionary."""
+        return {
+            "playlist_id": self.playlist_id,
+            "title": self.title,
+            "co_authors": list(self.co_authors),
+            "strategy": self.strategy.value,
+            "entry_count": len(self.entries),
+            "entries": [entry.to_dict() for entry in self.entries],
+            "group_harmony_score": round(self.group_harmony_score, 4),
+            "fairness_min_satisfaction": round(self.fairness_min_satisfaction, 4),
+            "created_at": self.created_at,
+        }
+
+    @classmethod
+    def from_dict(cls, payload: dict[str, Any]) -> CollaborativePlaylist:
+        """Deserialize a CollaborativePlaylist from a dictionary."""
+        return cls(
+            playlist_id=str(payload["playlist_id"]),
+            title=str(payload.get("title", "Collaborative Mix")),
+            co_authors=tuple(str(u) for u in payload.get("co_authors", [])),
+            strategy=ConsensusStrategy(payload.get("strategy", "borda")),
+            entries=tuple(
+                PlaylistTrackEntry.from_dict(item)
+                for item in payload.get("entries", [])
+            ),
+            group_harmony_score=float(payload.get("group_harmony_score", 0.0)),
+            fairness_min_satisfaction=float(
+                payload.get("fairness_min_satisfaction", 0.0)
+            ),
+            created_at=str(payload.get("created_at", "")),
+        )
