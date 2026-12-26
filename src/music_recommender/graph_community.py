@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import math
 import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
+from pathlib import Path
 from typing import Any
 
 
@@ -739,3 +741,98 @@ class ListeningGraphCommunityEngine:
         """Return a stored collaborative playlist by ID, or None if not found."""
         with self._lock:
             return self._playlists.get(playlist_id)
+
+    def export_state(self) -> dict[str, Any]:
+        """Export complete listening graph, communities, and playlists as JSON dict."""
+        with self._lock:
+            edges = [
+                GraphEdge(
+                    user_id=uid,
+                    artist_id=aid,
+                    weight=w,
+                    artist_name=self._artist_names.get(aid, aid),
+                ).to_dict()
+                for uid in sorted(self._user_artists)
+                for aid, w in sorted(self._user_artists[uid].items())
+            ]
+            return {
+                "edges": edges,
+                "user_communities": dict(self._user_communities),
+                "artist_communities": dict(self._artist_communities),
+                "communities": [c.to_dict() for c in self._communities.values()],
+                "playlists": [p.to_dict() for p in self._playlists.values()],
+                "detections_run": self._detections_run,
+                "playlists_generated": self._playlists_generated,
+                "last_modularity": round(self._last_modularity, 6),
+            }
+
+    def import_state(self, state: dict[str, Any]) -> None:
+        """Restore listening graph, communities, and playlists from a state dict."""
+        with self._lock:
+            self._user_artists.clear()
+            self._artist_users.clear()
+            self._artist_names.clear()
+            self._user_communities.clear()
+            self._artist_communities.clear()
+            self._communities.clear()
+            self._playlists.clear()
+
+            for edge_payload in state.get("edges", []):
+                edge = GraphEdge.from_dict(edge_payload)
+                self.record_interaction(
+                    edge.user_id,
+                    edge.artist_id,
+                    weight=edge.weight,
+                    artist_name=edge.artist_name,
+                )
+
+            for uid, cid in (state.get("user_communities") or {}).items():
+                self._user_communities[str(uid)] = str(cid)
+            for aid, cid in (state.get("artist_communities") or {}).items():
+                self._artist_communities[str(aid)] = str(cid)
+            for comm_payload in state.get("communities", []):
+                summary = CommunitySummary.from_dict(comm_payload)
+                self._communities[summary.community_id] = summary
+            for pl_payload in state.get("playlists", []):
+                playlist = CollaborativePlaylist.from_dict(pl_payload)
+                self._playlists[playlist.playlist_id] = playlist
+
+            self._detections_run = int(state.get("detections_run", 0))
+            self._playlists_generated = int(state.get("playlists_generated", 0))
+            self._last_modularity = float(state.get("last_modularity", 0.0))
+
+    def save_state(self, path: str | Path) -> Path:
+        """Persist listening graph and collaborative playlists to a JSON file."""
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            json.dumps(self.export_state(), indent=2, sort_keys=True),
+            encoding="utf-8",
+        )
+        return target
+
+    def load_state(self, path: str | Path) -> None:
+        """Load listening graph and collaborative playlists from a JSON file."""
+        target = Path(path)
+        payload = json.loads(target.read_text(encoding="utf-8"))
+        self.import_state(payload)
+
+
+_GLOBAL_GRAPH_ENGINE_LOCK = threading.Lock()
+_GLOBAL_GRAPH_ENGINE: ListeningGraphCommunityEngine | None = None
+
+
+def get_graph_community_engine() -> ListeningGraphCommunityEngine:
+    """Return the process-wide ListeningGraphCommunityEngine singleton."""
+    global _GLOBAL_GRAPH_ENGINE
+    with _GLOBAL_GRAPH_ENGINE_LOCK:
+        if _GLOBAL_GRAPH_ENGINE is None:
+            _GLOBAL_GRAPH_ENGINE = ListeningGraphCommunityEngine()
+        return _GLOBAL_GRAPH_ENGINE
+
+
+def reset_graph_community_engine() -> None:
+    """Reset the process-wide ListeningGraphCommunityEngine singleton."""
+    global _GLOBAL_GRAPH_ENGINE
+    with _GLOBAL_GRAPH_ENGINE_LOCK:
+        _GLOBAL_GRAPH_ENGINE = None
