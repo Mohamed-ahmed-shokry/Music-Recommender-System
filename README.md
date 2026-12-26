@@ -1238,6 +1238,9 @@ Threshold alerts over the metrics above are declared once in `music_recommender.
     uv run music-recommender chaos-status                            # inspect active fault rules and rollback runs
     uv run music-recommender chaos-simulate --fault-type latency_spike --latency-ms 450
     uv run music-recommender chaos-rollback --playbook-id default-latency-rollback --dry-run
+    uv run music-recommender graph-status                            # inspect listening graph & collaborative playlists
+    uv run music-recommender graph-communities --max-iterations 20
+    uv run music-recommender co-author-playlist --users user_1,user_2 --strategy borda --top-k 5
     ```
 
 ## API Reference
@@ -1376,6 +1379,12 @@ uv run uvicorn api.main:app --reload
 | `POST` | `/chaos/faults` | Register or update a deterministic chaos fault-injection rule |
 | `POST` | `/chaos/simulate` | Simulate latency and error-rate blast radius for a fault scenario |
 | `POST` | `/chaos/rollback` | Execute a canary rollback playbook (supports `dry_run`) |
+| `GET` | `/graph/status` | Return listening graph node/edge counts, communities, modularity, and playlist stats |
+| `POST` | `/graph/communities/detect` | Run deterministic bipartite Label Propagation community detection |
+| `GET` | `/graph/communities` | List detected listening graph communities |
+| `POST` | `/graph/overlap` | Compute pairwise Jaccard & weighted cosine taste-cluster overlap |
+| `POST` | `/graph/playlists/co-author` | Co-author a consensus collaborative playlist across multiple users |
+| `GET` | `/graph/playlists` | List all co-authored collaborative playlists |
 
 Example requests:
 
