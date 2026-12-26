@@ -5,8 +5,13 @@ from __future__ import annotations
 import math
 import threading
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(UTC).isoformat()
 
 
 class ConsensusStrategy(StrEnum):
@@ -540,3 +545,197 @@ class ListeningGraphCommunityEngine:
                 )
             )
             return overlaps[:top_k]
+
+    def _build_user_affinity_matrix(
+        self, unique_authors: list[str], candidates: list[str]
+    ) -> dict[str, dict[str, float]]:
+        """Build normalized [0, 1] user-to-candidate affinities with community boost."""
+        affinities: dict[str, dict[str, float]] = {}
+        for uid in unique_authors:
+            edges = self._user_artists[uid]
+            max_w = max(edges.values()) if edges else 1.0
+            user_comm = self._user_communities.get(uid)
+            row: dict[str, float] = {}
+            for aid in candidates:
+                raw = edges.get(aid, 0.0)
+                if raw > 0.0:
+                    row[aid] = raw / max_w
+                elif user_comm and self._artist_communities.get(aid) == user_comm:
+                    row[aid] = 0.15
+                else:
+                    row[aid] = 0.0
+            affinities[uid] = row
+        return affinities
+
+    def _rank_candidates(
+        self,
+        unique_authors: list[str],
+        candidates: list[str],
+        affinities: dict[str, dict[str, float]],
+        strategy: ConsensusStrategy,
+        top_k: int,
+    ) -> list[tuple[str, float]]:
+        """Score and rank candidate artists using the requested consensus strategy."""
+        n_cand = len(candidates)
+        if strategy == ConsensusStrategy.FAIR_ROUND_ROBIN:
+            per_user_order: dict[str, list[str]] = {}
+            for uid in unique_authors:
+                user_aff = affinities[uid]
+                per_user_order[uid] = sorted(
+                    candidates,
+                    key=lambda aid: (-user_aff[aid], aid),
+                )
+            chosen: list[tuple[str, float]] = []
+            seen: set[str] = set()
+            pointers = dict.fromkeys(unique_authors, 0)
+            while len(chosen) < min(top_k, n_cand):
+                progressed = False
+                for uid in unique_authors:
+                    order = per_user_order[uid]
+                    while pointers[uid] < n_cand and order[pointers[uid]] in seen:
+                        pointers[uid] += 1
+                    if pointers[uid] < n_cand:
+                        aid = order[pointers[uid]]
+                        pointers[uid] += 1
+                        seen.add(aid)
+                        mean_aff = sum(
+                            affinities[u][aid] for u in unique_authors
+                        ) / len(unique_authors)
+                        chosen.append((aid, mean_aff))
+                        progressed = True
+                        if len(chosen) >= min(top_k, n_cand):
+                            break
+                if not progressed:
+                    break
+            return chosen
+
+        scores: dict[str, float] = {}
+        if strategy == ConsensusStrategy.BORDA:
+            for uid in unique_authors:
+                user_aff = affinities[uid]
+                ordered = sorted(
+                    candidates,
+                    key=lambda aid: (-user_aff[aid], aid),
+                )
+                for rank_idx, aid in enumerate(ordered):
+                    borda_pts = (n_cand - rank_idx) / float(n_cand)
+                    scores[aid] = scores.get(aid, 0.0) + borda_pts
+            for aid in scores:
+                scores[aid] /= len(unique_authors)
+        elif strategy == ConsensusStrategy.WEIGHTED_MEAN:
+            for aid in candidates:
+                scores[aid] = sum(affinities[u][aid] for u in unique_authors) / len(
+                    unique_authors
+                )
+        elif strategy == ConsensusStrategy.LEAST_MISERY:
+            for aid in candidates:
+                scores[aid] = min(affinities[u][aid] for u in unique_authors)
+        elif strategy == ConsensusStrategy.MOST_PLEASURE:
+            for aid in candidates:
+                scores[aid] = max(affinities[u][aid] for u in unique_authors)
+
+        ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
+        return ranked[:top_k]
+
+    def co_author_playlist(
+        self,
+        co_authors: list[str],
+        *,
+        title: str = "Collaborative Mix",
+        strategy: ConsensusStrategy = ConsensusStrategy.BORDA,
+        top_k: int = 10,
+        exclude_single_listener: bool = False,
+        playlist_id: str | None = None,
+    ) -> CollaborativePlaylist:
+        """Generate a consensus collaborative playlist for a group of co-authors."""
+        unique_authors = list(dict.fromkeys(u.strip() for u in co_authors if u.strip()))
+        if len(unique_authors) < 2:
+            raise ValueError("co_authors must contain at least 2 distinct users")
+        if top_k < 1:
+            raise ValueError("top_k must be >= 1")
+
+        with self._lock:
+            for uid in unique_authors:
+                if uid not in self._user_artists:
+                    raise KeyError(f"Unknown user_id: {uid}")
+            if not self._communities:
+                self.detect_communities()
+
+            candidate_set: set[str] = set()
+            for uid in unique_authors:
+                candidate_set.update(self._user_artists[uid].keys())
+            if exclude_single_listener:
+                candidate_set = {
+                    aid
+                    for aid in candidate_set
+                    if sum(1 for u in unique_authors if aid in self._user_artists[u])
+                    >= 2
+                }
+            candidates = sorted(candidate_set)
+            affinities = self._build_user_affinity_matrix(unique_authors, candidates)
+            ranked = (
+                self._rank_candidates(
+                    unique_authors, candidates, affinities, strategy, top_k
+                )
+                if candidates
+                else []
+            )
+
+            entries: list[PlaylistTrackEntry] = []
+            for aid, score in ranked:
+                supporters = tuple(
+                    u for u in unique_authors if aid in self._user_artists[u]
+                )
+                user_vals = [affinities[u][aid] for u in unique_authors]
+                entries.append(
+                    PlaylistTrackEntry(
+                        artist_id=aid,
+                        artist_name=self._artist_names.get(aid, aid),
+                        consensus_score=score,
+                        supporter_count=len(supporters),
+                        supporter_users=supporters,
+                        min_user_affinity=min(user_vals) if user_vals else 0.0,
+                        max_user_affinity=max(user_vals) if user_vals else 0.0,
+                        community_id=self._artist_communities.get(aid),
+                    )
+                )
+
+            if entries:
+                per_user_sat = [
+                    sum(affinities[u][e.artist_id] for e in entries) / len(entries)
+                    for u in unique_authors
+                ]
+                harmony = sum(per_user_sat) / len(per_user_sat)
+                min_sat = min(per_user_sat)
+            else:
+                harmony = 0.0
+                min_sat = 0.0
+
+            self._playlists_generated += 1
+            pid = (
+                playlist_id.strip()
+                if playlist_id and playlist_id.strip()
+                else f"collab-{self._playlists_generated}"
+            )
+            playlist = CollaborativePlaylist(
+                playlist_id=pid,
+                title=title.strip() or "Collaborative Mix",
+                co_authors=tuple(unique_authors),
+                strategy=strategy,
+                entries=tuple(entries),
+                group_harmony_score=harmony,
+                fairness_min_satisfaction=min_sat,
+                created_at=_utc_now_iso(),
+            )
+            self._playlists[pid] = playlist
+            return playlist
+
+    def list_playlists(self) -> list[CollaborativePlaylist]:
+        """Return all stored collaborative playlists."""
+        with self._lock:
+            return list(self._playlists.values())
+
+    def get_playlist(self, playlist_id: str) -> CollaborativePlaylist | None:
+        """Return a stored collaborative playlist by ID, or None if not found."""
+        with self._lock:
+            return self._playlists.get(playlist_id)
