@@ -28,6 +28,7 @@ class FakeDashboardService:
             DriftMonitorConfig,
             FeatureDriftMonitor,
         )
+        from music_recommender.graph_community import ListeningGraphCommunityEngine
         from music_recommender.model_card import ModelCardFairnessEngine
         from music_recommender.mood_trajectory import MoodTrajectoryEngine
         from music_recommender.multimodal_index import MultiModalVectorIndex
@@ -57,6 +58,7 @@ class FakeDashboardService:
         self.model_card_engine = ModelCardFairnessEngine()
         self.vector_index = MultiModalVectorIndex()
         self.chaos_controller = ChaosRollbackController()
+        self.graph_engine = ListeningGraphCommunityEngine()
         self.context_features: tuple[str, ...] = (
             "log_plays",
             "log_unique_artists",
@@ -524,6 +526,9 @@ class FakeDashboardService:
     def get_chaos_status(self) -> dict[str, Any]:
         return self.chaos_controller.get_status()
 
+    def get_graph_community_status(self) -> dict[str, Any]:
+        return self.graph_engine.get_status()
+
     def browse_artists(
         self,
         *,
@@ -913,6 +918,7 @@ def test_dashboard_renders_all_product_workflows() -> None:
         "Model Card & Fairness",
         "Vector Index & ANN",
         "Chaos & Rollback",
+        "Graph & Playlists",
     ]
     assert [metric.label for metric in app.metric] == [
         "Listeners",
@@ -1639,6 +1645,7 @@ def test_dashboard_entrypoint_renders_with_valid_artifact(
         "Model Card & Fairness",
         "Vector Index & ANN",
         "Chaos & Rollback",
+        "Graph & Playlists",
     ]
 
 
@@ -2501,3 +2508,24 @@ def test_dashboard_chaos_rollback_tab_rendering() -> None:
         "Chaos Fault-Injection & Rollback Playbooks" in s.value for s in app.subheader
     )
     assert any("Chaos & Rollback" in str(tab.label) for tab in app.tabs)
+
+
+def test_dashboard_graph_playlists_tab_rendering() -> None:
+    service = FakeDashboardService()
+    service.graph_engine.record_interaction("u1", "a1", 5.0, "Alpha")
+    service.graph_engine.record_interaction("u2", "a1", 4.0, "Alpha")
+    service.graph_engine.detect_communities()
+    service.graph_engine.co_author_playlist(["u1", "u2"], title="Dash Collab")
+
+    app = AppTest.from_function(
+        dashboard_script,
+        args=(service,),
+        default_timeout=10,
+    ).run()
+
+    assert not app.exception
+    assert any(
+        "Listening Graph Communities & Collaborative Playlists" in s.value
+        for s in app.subheader
+    )
+    assert any("Graph & Playlists" in str(tab.label) for tab in app.tabs)
