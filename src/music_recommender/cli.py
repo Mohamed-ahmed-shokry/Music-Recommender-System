@@ -7312,5 +7312,86 @@ def chaos_rollback_command(
     typer.echo(f"Canary Rolled:  {record['canary_rolled_back']}")
 
 
+def _get_graph_engine_or_service() -> tuple[Any | None, Any]:
+    from music_recommender.graph_community import get_graph_community_engine
+
+    service: RecommenderService | None = None
+    try:
+        service = RecommenderService.from_artifacts()
+    except Exception as exc:
+        logger.debug("RecommenderService unavailable: %s", exc)
+
+    if service is not None:
+        return service, service.graph_engine
+    return None, get_graph_community_engine()
+
+
+@app.command("graph-status")
+def graph_status_command(
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON listening graph status."),
+    ] = False,
+) -> None:
+    """Display listening graph community detection and playlist co-authoring status."""
+    _service, engine = _get_graph_engine_or_service()
+    status = engine.get_status()
+    if as_json:
+        typer.echo(json.dumps(status, indent=2))
+        return
+
+    typer.secho("=== Listening Graph & Collaborative Playlist Status ===", bold=True)
+    typer.echo(
+        f"Graph Nodes:     {status['users_tracked']} users / "
+        f"{status['artists_tracked']} artists"
+    )
+    typer.echo(f"Edges:           {status['edges_total']}")
+    typer.echo(
+        f"Communities:     {status['communities_detected']} "
+        f"(modularity={status['last_modularity']:.4f})"
+    )
+    typer.echo(f"Playlists Made:  {status['playlists_generated']}")
+
+
+@app.command("graph-communities")
+def graph_communities_command(
+    max_iterations: Annotated[
+        int,
+        typer.Option("--max-iterations", help="Max Label Propagation iterations."),
+    ] = 20,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON detected communities."),
+    ] = False,
+) -> None:
+    """Detect user-artist listening communities via bipartite Label Propagation."""
+    _service, engine = _get_graph_engine_or_service()
+    try:
+        communities = [
+            c.to_dict()
+            for c in engine.detect_communities(max_iterations=max_iterations)
+        ]
+    except ValueError as exc:
+        typer.secho(f"Community detection failed: {exc}", fg=typer.colors.RED)
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(
+            json.dumps(
+                {"communities": communities, "count": len(communities)}, indent=2
+            )
+        )
+        return
+
+    typer.secho("=== Listening Graph Communities ===", bold=True)
+    typer.echo(f"Detected: {len(communities)} communities")
+    for comm in communities:
+        typer.echo(
+            f"- {comm['community_id']}: {comm['member_count']} users, "
+            f"cohesion={comm['cohesion_score']:.3f}, "
+            f"top_artists={', '.join(comm['top_artists'][:3])}"
+        )
+
+
 if __name__ == "__main__":
     app()  # pragma: no cover - CLI entry point invoked by `python -m`
