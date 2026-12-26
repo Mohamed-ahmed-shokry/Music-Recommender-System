@@ -16,8 +16,8 @@
 - [x] Task 13: Add service and telemetry integration tests in `tests/test_service.py`.
 - [x] Task 14: Implement `/graph/*` endpoints in `api/main.py`.
 - [x] Task 15: Add API integration tests for `/graph/*` in `tests/test_api.py`.
-- [ ] Task 16: Implement CLI commands `graph-status`, `graph-communities`, and `co-author-playlist` in `src/music_recommender/cli.py`.
-- [ ] Task 17: Add CLI tests in `tests/test_cli.py`.
+- [x] Task 16: Implement CLI commands `graph-status`, `graph-communities`, and `co-author-playlist` in `src/music_recommender/cli.py`.
+- [x] Task 17: Add CLI tests in `tests/test_cli.py`.
 - [ ] Task 18: Add `"Graph & Playlists"` tab to `src/music_recommender/dashboard.py` and test in `tests/test_dashboard.py`.
 - [ ] Task 19: Update `README.md`, `CHANGELOG.md`, `PLAN.md`, and `docs/PROGRESS.md` for `0.56.0`.
 - [ ] Task 20: Bump version to `0.56.0` in `pyproject.toml`, run `uv lock`, and `uv build`.
@@ -31,7 +31,7 @@
 | AC-3: `ListeningGraphCommunityEngine` co-authors collaborative playlists across all 5 consensus strategies (`borda`, `weighted_mean`, `least_misery`, `most_pleasure`, `fair_round_robin`) with group harmony & fairness metrics and JSON state persistence | `Passed` | `tests/test_graph_community.py` |
 | AC-4: `RecommenderService` exposes graph community and collaborative playlist methods and Prometheus exports graph telemetry metrics | `Passed` | `tests/test_service.py` |
 | AC-5: FastAPI `/graph/*` endpoints validate payloads, detect communities, compute taste overlap, and co-author/list collaborative playlists | `Passed` | `tests/test_api.py` |
-| AC-6: CLI commands `graph-status`, `graph-communities`, and `co-author-playlist` execute cleanly in text and `--json` modes | `Pending` | `tests/test_cli.py` |
+| AC-6: CLI commands `graph-status`, `graph-communities`, and `co-author-playlist` execute cleanly in text and `--json` modes | `Passed` | `tests/test_cli.py` |
 | AC-7: Streamlit dashboard renders the `"Graph & Playlists"` tab cleanly without errors | `Pending` | `tests/test_dashboard.py` |
 | AC-8: All local CI-parity checks and remote CI workflow runs pass 100% | `Pending` | Local CI checks + GitHub Actions CI |
 
