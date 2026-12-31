@@ -3602,3 +3602,156 @@ def trigger_chaos_rollback_endpoint(payload: ChaosRollbackRequest) -> dict[str, 
         raise HTTPException(status_code=404, detail=str(error)) from error
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+class GraphDetectRequest(BaseModel):
+    """Payload for triggering bipartite listening graph community detection."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_iterations: int = Field(default=20, ge=1, le=200)
+
+
+class TasteOverlapRequest(BaseModel):
+    """Payload for computing pairwise taste-cluster overlap between two users."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    user_a: str = Field(..., min_length=1)
+    user_b: str = Field(..., min_length=1)
+
+
+@app.get("/graph/status")
+def get_graph_status_endpoint() -> dict[str, Any]:
+    """Return listening graph community detection and playlist co-authoring status."""
+    if service is not None:
+        return service.get_graph_community_status()
+    from music_recommender.graph_community import get_graph_community_engine
+
+    return get_graph_community_engine().get_status()
+
+
+@app.post("/graph/communities/detect")
+def detect_graph_communities_endpoint(
+    payload: GraphDetectRequest,
+) -> dict[str, Any]:
+    """Run deterministic bipartite Label Propagation community detection."""
+    try:
+        if service is not None:
+            communities = service.detect_graph_communities(
+                max_iterations=payload.max_iterations
+            )
+        else:
+            from music_recommender.graph_community import get_graph_community_engine
+
+            communities = [
+                c.to_dict()
+                for c in get_graph_community_engine().detect_communities(
+                    max_iterations=payload.max_iterations
+                )
+            ]
+        return {"communities": communities, "count": len(communities)}
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get("/graph/communities")
+def list_graph_communities_endpoint() -> dict[str, Any]:
+    """Return all currently detected listening graph communities."""
+    if service is not None:
+        communities = service.list_graph_communities()
+    else:
+        from music_recommender.graph_community import get_graph_community_engine
+
+        communities = [
+            c.to_dict() for c in get_graph_community_engine().list_communities()
+        ]
+    return {"communities": communities, "count": len(communities)}
+
+
+@app.post("/graph/overlap")
+def compute_taste_overlap_endpoint(
+    payload: TasteOverlapRequest,
+) -> dict[str, Any]:
+    """Compute Jaccard and weighted cosine taste-cluster overlap between two users."""
+    try:
+        if service is not None:
+            return service.compute_taste_cluster_overlap(
+                user_a=payload.user_a, user_b=payload.user_b
+            )
+        from music_recommender.graph_community import get_graph_community_engine
+
+        return (
+            get_graph_community_engine()
+            .compute_taste_overlap(payload.user_a, payload.user_b)
+            .to_dict()
+        )
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+class CollaborativePlaylistRequest(BaseModel):
+    """Payload for co-authoring a collaborative playlist across multiple users."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    co_authors: list[str] = Field(..., min_length=2)
+    title: str = Field(default="Collaborative Mix", min_length=1)
+    strategy: str = Field(default="borda")
+    top_k: int = Field(default=10, ge=1, le=100)
+    exclude_single_listener: bool = False
+    playlist_id: str | None = None
+
+
+@app.post("/graph/playlists/co-author")
+def co_author_playlist_endpoint(
+    payload: CollaborativePlaylistRequest,
+) -> dict[str, Any]:
+    """Co-author a consensus collaborative playlist for multiple users."""
+    try:
+        if service is not None:
+            return service.co_author_collaborative_playlist(
+                co_authors=payload.co_authors,
+                title=payload.title,
+                strategy=payload.strategy,
+                top_k=payload.top_k,
+                exclude_single_listener=payload.exclude_single_listener,
+                playlist_id=payload.playlist_id,
+            )
+        from music_recommender.graph_community import (
+            ConsensusStrategy,
+            get_graph_community_engine,
+        )
+
+        return (
+            get_graph_community_engine()
+            .co_author_playlist(
+                payload.co_authors,
+                title=payload.title,
+                strategy=ConsensusStrategy(payload.strategy),
+                top_k=payload.top_k,
+                exclude_single_listener=payload.exclude_single_listener,
+                playlist_id=payload.playlist_id,
+            )
+            .to_dict()
+        )
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get("/graph/playlists")
+def list_collaborative_playlists_endpoint() -> dict[str, Any]:
+    """Return all co-authored collaborative playlists."""
+    if service is not None:
+        playlists = service.list_collaborative_playlists()
+    else:
+        from music_recommender.graph_community import get_graph_community_engine
+
+        playlists = [
+            pl.to_dict() for pl in get_graph_community_engine().list_playlists()
+        ]
+    return {"playlists": playlists, "count": len(playlists)}

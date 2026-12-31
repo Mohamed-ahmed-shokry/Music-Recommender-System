@@ -1132,6 +1132,46 @@ def collect_service_metric_families(
             )
             families.append(rollbacks_fam)
 
+    # 18. Listening Graph Community Detection & Collaborative Playlist Metrics
+    graph_eng = getattr(service, "graph_engine", None) if service is not None else None
+    if graph_eng is not None and hasattr(graph_eng, "get_status"):
+        with contextlib.suppress(Exception):
+            g_status = graph_eng.get_status()
+            g_labels = dict(custom_labels) if custom_labels else {}
+
+            comm_fam = MetricFamily(
+                name="music_recommender_graph_communities_total",
+                help_text="Number of detected listening graph communities.",
+                metric_type=MetricType.GAUGE,
+            )
+            comm_fam.add_sample(
+                value=int(g_status.get("communities_detected", 0)),
+                labels=g_labels,
+            )
+            families.append(comm_fam)
+
+            edges_fam = MetricFamily(
+                name="music_recommender_graph_edges_total",
+                help_text="Number of user-artist edges in the listening graph.",
+                metric_type=MetricType.GAUGE,
+            )
+            edges_fam.add_sample(
+                value=int(g_status.get("edges_total", 0)),
+                labels=g_labels,
+            )
+            families.append(edges_fam)
+
+            playlists_fam = MetricFamily(
+                name="music_recommender_collaborative_playlists_total",
+                help_text="Total collaborative playlists co-authored.",
+                metric_type=MetricType.COUNTER,
+            )
+            playlists_fam.add_sample(
+                value=int(g_status.get("playlists_generated", 0)),
+                labels=g_labels,
+            )
+            families.append(playlists_fam)
+
     return families
 
 

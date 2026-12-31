@@ -7312,5 +7312,162 @@ def chaos_rollback_command(
     typer.echo(f"Canary Rolled:  {record['canary_rolled_back']}")
 
 
+def _get_graph_engine_or_service() -> tuple[Any | None, Any]:
+    from music_recommender.graph_community import get_graph_community_engine
+
+    service: RecommenderService | None = None
+    try:
+        service = RecommenderService.from_artifacts()
+    except Exception as exc:
+        logger.debug("RecommenderService unavailable: %s", exc)
+
+    if service is not None:
+        return service, service.graph_engine
+    return None, get_graph_community_engine()
+
+
+@app.command("graph-status")
+def graph_status_command(
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON listening graph status."),
+    ] = False,
+) -> None:
+    """Display listening graph community detection and playlist co-authoring status."""
+    _service, engine = _get_graph_engine_or_service()
+    status = engine.get_status()
+    if as_json:
+        typer.echo(json.dumps(status, indent=2))
+        return
+
+    typer.secho("=== Listening Graph & Collaborative Playlist Status ===", bold=True)
+    typer.echo(
+        f"Graph Nodes:     {status['users_tracked']} users / "
+        f"{status['artists_tracked']} artists"
+    )
+    typer.echo(f"Edges:           {status['edges_total']}")
+    typer.echo(
+        f"Communities:     {status['communities_detected']} "
+        f"(modularity={status['last_modularity']:.4f})"
+    )
+    typer.echo(f"Playlists Made:  {status['playlists_generated']}")
+
+
+@app.command("graph-communities")
+def graph_communities_command(
+    max_iterations: Annotated[
+        int,
+        typer.Option("--max-iterations", help="Max Label Propagation iterations."),
+    ] = 20,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON detected communities."),
+    ] = False,
+) -> None:
+    """Detect user-artist listening communities via bipartite Label Propagation."""
+    _service, engine = _get_graph_engine_or_service()
+    try:
+        communities = [
+            c.to_dict()
+            for c in engine.detect_communities(max_iterations=max_iterations)
+        ]
+    except ValueError as exc:
+        typer.secho(f"Community detection failed: {exc}", fg=typer.colors.RED)
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(
+            json.dumps(
+                {"communities": communities, "count": len(communities)}, indent=2
+            )
+        )
+        return
+
+    typer.secho("=== Listening Graph Communities ===", bold=True)
+    typer.echo(f"Detected: {len(communities)} communities")
+    for comm in communities:
+        typer.echo(
+            f"- {comm['community_id']}: {comm['member_count']} users, "
+            f"cohesion={comm['cohesion_score']:.3f}, "
+            f"top_artists={', '.join(comm['top_artists'][:3])}"
+        )
+
+
+@app.command("co-author-playlist")
+def co_author_playlist_command(
+    users: Annotated[
+        str,
+        typer.Option(
+            "--users",
+            help="Comma-separated co-author user IDs (at least 2).",
+        ),
+    ],
+    title: Annotated[
+        str,
+        typer.Option("--title", help="Collaborative playlist title."),
+    ] = "Collaborative Mix",
+    strategy: Annotated[
+        str,
+        typer.Option(
+            "--strategy",
+            help="Consensus strategy (borda, weighted_mean, least_misery, "
+            "most_pleasure, fair_round_robin).",
+        ),
+    ] = "borda",
+    top_k: Annotated[
+        int,
+        typer.Option("--top-k", help="Maximum playlist entries to include."),
+    ] = 10,
+    exclude_single_listener: Annotated[
+        bool,
+        typer.Option(
+            "--exclude-single-listener",
+            help="Only include artists listened to by at least 2 co-authors.",
+        ),
+    ] = False,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Emit raw JSON collaborative playlist."),
+    ] = False,
+) -> None:
+    """Co-author a consensus collaborative playlist for a group of listeners."""
+    from music_recommender.graph_community import ConsensusStrategy
+
+    _service, engine = _get_graph_engine_or_service()
+    co_authors = [u.strip() for u in users.split(",") if u.strip()]
+    try:
+        playlist = engine.co_author_playlist(
+            co_authors,
+            title=title,
+            strategy=ConsensusStrategy(strategy),
+            top_k=top_k,
+            exclude_single_listener=exclude_single_listener,
+        ).to_dict()
+    except (KeyError, ValueError) as exc:
+        typer.secho(f"Playlist co-authoring failed: {exc}", fg=typer.colors.RED)
+        raise typer.Exit(code=1) from exc
+
+    if as_json:
+        typer.echo(json.dumps(playlist, indent=2))
+        return
+
+    typer.secho(
+        f"=== Collaborative Playlist: {playlist['title']} ===",
+        bold=True,
+    )
+    typer.echo(f"Strategy:       {playlist['strategy']}")
+    typer.echo(f"Co-Authors:     {', '.join(playlist['co_authors'])}")
+    typer.echo(
+        f"Harmony / Min:  {playlist['group_harmony_score']:.4f} / "
+        f"{playlist['fairness_min_satisfaction']:.4f}"
+    )
+    for idx, entry in enumerate(playlist["entries"], start=1):
+        typer.echo(
+            f"  {idx}. {entry['artist_name']} ({entry['artist_id']}) "
+            f"— score={entry['consensus_score']:.3f}, "
+            f"supporters={entry['supporter_count']}"
+        )
+
+
 if __name__ == "__main__":
     app()  # pragma: no cover - CLI entry point invoked by `python -m`

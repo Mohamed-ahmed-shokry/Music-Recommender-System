@@ -5,6 +5,20 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.56.0] - 2026-12-26
+
+### Added
+
+- **Real-Time Listening Graph Community Detection & Taste-Cluster Overlap Engine (Phase 205):**
+  - Implemented `ListeningGraphCommunityEngine` in `src/music_recommender/graph_community.py` with `ConsensusStrategy`, `CommunityRole`, `GraphEdge`, `CommunitySummary`, `TasteClusterOverlap`, `PlaylistTrackEntry`, and `CollaborativePlaylist`.
+  - Added deterministic weighted bipartite Label Propagation community detection (`detect_communities()`), user structural role classification (`CORE`, `BRIDGE`, `PERIPHERAL`), pairwise Jaccard & weighted cosine taste-cluster overlap (`compute_taste_overlap()`), neighbor discovery (`find_taste_neighbors()`), `sync_from_artifact()`, and JSON state persistence.
+
+- **Collaborative Playlist Co-Authoring Consensus Ranker, Telemetry & Operator Controls (Phase 206):**
+  - Added 5 multi-user consensus ranking strategies (`borda`, `weighted_mean`, `least_misery`, `most_pleasure`, `fair_round_robin`) with community-affinity propagation, group harmony score, and fairness min-satisfaction metrics (`co_author_playlist()`).
+  - Integrated `ListeningGraphCommunityEngine` into `RecommenderService` and Prometheus exposition (`music_recommender_graph_communities_total`, `music_recommender_graph_edges_total`, `music_recommender_collaborative_playlists_total`).
+  - Added FastAPI routes `GET /graph/status`, `POST /graph/communities/detect`, `GET /graph/communities`, `POST /graph/overlap`, `POST /graph/playlists/co-author`, and `GET /graph/playlists`.
+  - Added operator CLI commands `music-recommender graph-status`, `music-recommender graph-communities`, and `music-recommender co-author-playlist`, plus the `"Graph & Playlists"` Streamlit dashboard tab.
+
 ## [0.55.0] - 2026-12-16
 
 ### Added

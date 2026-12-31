@@ -1935,6 +1935,30 @@ def _render_chaos_rollback_tab(service: RecommenderService) -> None:
     )
 
 
+def _render_graph_playlists_tab(service: RecommenderService) -> None:
+    """Render listening graph communities and collaborative playlist telemetry."""
+    st.subheader("Listening Graph Communities & Collaborative Playlists")
+    st.caption(
+        "Inspect bipartite user-artist taste communities, modularity score, "
+        "and co-authored collaborative playlists."
+    )
+    if not hasattr(service, "get_graph_community_status"):
+        st.info("Listening graph telemetry is unavailable for this service.")
+        return
+
+    status = service.get_graph_community_status()
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Users Tracked", int(status.get("users_tracked", 0)))
+    col2.metric("Graph Edges", int(status.get("edges_total", 0)))
+    col3.metric("Communities", int(status.get("communities_detected", 0)))
+    col4.metric("Collab Playlists", int(status.get("playlists_generated", 0)))
+    st.caption(
+        f"Artists Tracked: {status.get('artists_tracked', 0)} | "
+        f"Modularity: {float(status.get('last_modularity', 0.0)):.4f} | "
+        f"Detections Run: {status.get('detections_run', 0)}"
+    )
+
+
 def render_dashboard(service: RecommenderService) -> None:
     """Render the dashboard using an already loaded recommender service."""
     health = service.health()
@@ -2177,6 +2201,7 @@ def render_dashboard(service: RecommenderService) -> None:
             "Model Card & Fairness",
             "Vector Index & ANN",
             "Chaos & Rollback",
+            "Graph & Playlists",
         ]
     )
     with tabs[0]:
@@ -2236,6 +2261,8 @@ def render_dashboard(service: RecommenderService) -> None:
         _render_vector_index_tab(service)
     with tabs[21]:
         _render_chaos_rollback_tab(service)
+    with tabs[22]:
+        _render_graph_playlists_tab(service)
 
 
 def main() -> None:

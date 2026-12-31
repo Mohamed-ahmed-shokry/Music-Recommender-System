@@ -5236,3 +5236,78 @@ def test_chaos_rollback_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     res_status_json = runner.invoke(cli.app, ["chaos-status", "--json"])
     assert res_status_json.exit_code == 0
     assert json.loads(res_status_json.output)["rollbacks_executed_total"] == 1
+
+
+def test_cli_graph_community_and_playlist_commands(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from music_recommender.graph_community import (
+        get_graph_community_engine,
+        reset_graph_community_engine,
+    )
+
+    reset_graph_community_engine()
+    engine = get_graph_community_engine()
+    engine.record_interaction("u1", "a1", 8.0, "Alpha")
+    engine.record_interaction("u1", "a2", 4.0, "Beta")
+    engine.record_interaction("u2", "a1", 7.0, "Alpha")
+    engine.record_interaction("u2", "a3", 5.0, "Gamma")
+
+    monkeypatch.setattr(
+        cli,
+        "_get_graph_engine_or_service",
+        lambda: (None, engine),
+    )
+
+    # 1. graph-communities text & --json
+    res_comms_json = runner.invoke(cli.app, ["graph-communities", "--json"])
+    assert res_comms_json.exit_code == 0
+    assert json.loads(res_comms_json.output)["count"] >= 1
+
+    res_comms_text = runner.invoke(cli.app, ["graph-communities"])
+    assert res_comms_text.exit_code == 0
+    assert "Listening Graph Communities" in res_comms_text.output
+
+    # 2. co-author-playlist text, --json, and error path
+    res_pl_json = runner.invoke(
+        cli.app,
+        [
+            "co-author-playlist",
+            "--users",
+            "u1,u2",
+            "--title",
+            "CLI Collab",
+            "--strategy",
+            "borda",
+            "--top-k",
+            "3",
+            "--json",
+        ],
+    )
+    assert res_pl_json.exit_code == 0
+    pl = json.loads(res_pl_json.output)
+    assert pl["title"] == "CLI Collab"
+    assert pl["entry_count"] == 3
+
+    res_pl_text = runner.invoke(
+        cli.app,
+        ["co-author-playlist", "--users", "u1,u2", "--strategy", "least_misery"],
+    )
+    assert res_pl_text.exit_code == 0
+    assert "Collaborative Playlist:" in res_pl_text.output
+
+    res_pl_err = runner.invoke(
+        cli.app,
+        ["co-author-playlist", "--users", "u1,ghost"],
+    )
+    assert res_pl_err.exit_code == 1
+
+    # 3. graph-status text & --json
+    res_status_text = runner.invoke(cli.app, ["graph-status"])
+    assert res_status_text.exit_code == 0
+    assert "Listening Graph & Collaborative Playlist Status" in res_status_text.output
+
+    res_status_json = runner.invoke(cli.app, ["graph-status", "--json"])
+    assert res_status_json.exit_code == 0
+    assert json.loads(res_status_json.output)["playlists_generated"] == 2
+    reset_graph_community_engine()

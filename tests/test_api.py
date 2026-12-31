@@ -4367,3 +4367,98 @@ def test_chaos_rollback_api_endpoints() -> None:
         assert res_status.json()["rollbacks_executed_total"] == 1
     finally:
         api_main.service = original_service
+
+
+def test_api_graph_community_and_playlist_endpoints() -> None:
+    from fastapi.testclient import TestClient
+
+    from music_recommender.graph_community import (
+        get_graph_community_engine,
+        reset_graph_community_engine,
+    )
+
+    reset_graph_community_engine()
+    engine = get_graph_community_engine()
+    engine.record_interaction("u1", "a1", 5.0, "Alpha")
+    engine.record_interaction("u1", "a2", 3.0, "Beta")
+    engine.record_interaction("u2", "a1", 4.0, "Alpha")
+    engine.record_interaction("u2", "a3", 2.0, "Gamma")
+
+    original_service = api_main.service
+    api_main.service = None
+    try:
+        client = TestClient(api_main.app)
+
+        # 1. Detect communities
+        res_detect = client.post(
+            "/graph/communities/detect", json={"max_iterations": 15}
+        )
+        assert res_detect.status_code == 200
+        assert res_detect.json()["count"] >= 1
+
+        # 2. List communities
+        res_comms = client.get("/graph/communities")
+        assert res_comms.status_code == 200
+        assert res_comms.json()["count"] == res_detect.json()["count"]
+
+        # 3. Taste overlap & 404 / 422 validation
+        res_overlap = client.post(
+            "/graph/overlap", json={"user_a": "u1", "user_b": "u2"}
+        )
+        assert res_overlap.status_code == 200
+        assert res_overlap.json()["shared_artist_count"] == 1
+        assert (
+            client.post(
+                "/graph/overlap", json={"user_a": "u1", "user_b": "missing"}
+            ).status_code
+            == 404
+        )
+        assert (
+            client.post(
+                "/graph/overlap",
+                json={"user_a": "u1", "user_b": "u2", "extra": 1},
+            ).status_code
+            == 422
+        )
+
+        # 4. Co-author collaborative playlist
+        res_pl = client.post(
+            "/graph/playlists/co-author",
+            json={
+                "co_authors": ["u1", "u2"],
+                "title": "API Collab",
+                "strategy": "least_misery",
+                "top_k": 3,
+            },
+        )
+        assert res_pl.status_code == 200
+        assert res_pl.json()["title"] == "API Collab"
+        assert res_pl.json()["entry_count"] == 3
+
+        # 5. Invalid strategy / unknown author
+        assert (
+            client.post(
+                "/graph/playlists/co-author",
+                json={"co_authors": ["u1", "u2"], "strategy": "invalid"},
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                "/graph/playlists/co-author",
+                json={"co_authors": ["u1", "ghost"]},
+            ).status_code
+            == 404
+        )
+
+        # 6. List playlists & status
+        res_list = client.get("/graph/playlists")
+        assert res_list.status_code == 200
+        assert res_list.json()["count"] == 1
+
+        res_status = client.get("/graph/status")
+        assert res_status.status_code == 200
+        assert res_status.json()["playlists_generated"] == 1
+    finally:
+        api_main.service = original_service
+        reset_graph_community_engine()
